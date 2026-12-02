@@ -1,0 +1,612 @@
+import { $, esc, fmt } from './utils.js';
+import { api } from './api.js';
+import { convertRecordedChunks, speakExaminer, stopSpeech } from './audio.js';
+import { renderReviewCard, renderOverallReport } from './report.js';
+
+export const PART_CFG = {
+  'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
+  'Part 2': { totalSec: 180, qSec: 120, prepSec: 60 },
+  'Part 3': { totalSec: 300, qSec: 65, prepSec: 0 },
+};
+
+const MIN_NEXT_Q_SEC = 15;
+
+export function createSpeakingModule(getLocalBank) {
+  const sp = {
+    active: false,
+    partsOrder: [],
+    partIdx: 0,
+    frameIdx: 0,
+    qIdx: 0,
+    phase: 'idle',
+    evalMode: 'end',
+    autoRec: true,
+    useTts: true,
+    pack: null,
+    answers: {},
+    partReports: [],
+    totalRem: 0,
+    partRem: 0,
+    qRem: 0,
+    tickId: null,
+    advancing: false,
+    micStream: null,
+    mediaRec: null,
+    chunks: [],
+    recOn: false,
+    recStart: 0,
+    lastClip: null,
+    clipUrl: '',
+  };
+
+  function resetPreview() {
+    sp.lastClip = null;
+    if (sp.clipUrl) {
+      URL.revokeObjectURL(sp.clipUrl);
+      sp.clipUrl = '';
+    }
+    $('spPlayer').hidden = true;
+    $('spPlayer').removeAttribute('src');
+  }
+
+  async function ensureMic() {
+    if (sp.micStream) return sp.micStream;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      throw new Error('Browser tidak mendukung rekam mikrofon.');
+    }
+    sp.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    return sp.micStream;
+  }
+
+  async function startRec() {
+    if (sp.recOn) return;
+    resetPreview();
+    const stream = await ensureMic();
+    const mimes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+    const chosen = mimes.find((m) => MediaRecorder.isTypeSupported(m));
+    sp.mediaRec = chosen ? new MediaRecorder(stream, { mimeType: chosen }) : new MediaRecorder(stream);
+    sp.chunks = [];
+    sp.recStart = Date.now();
+    sp.mediaRec.ondataavailable = (e) => {
+      if (e.data?.size) sp.chunks.push(e.data);
+    };
+    sp.mediaRec.start();
+    sp.recOn = true;
+    $('spRec').textContent = '■ Stop Rekam';
+    $('spRec').className = 'danger';
+    $('spRecSt').innerHTML = '<span class="rec-dot"></span> Sedang merekam...';
+  }
+
+  function stopRec() {
+    if (!sp.recOn || !sp.mediaRec) return Promise.resolve(sp.lastClip);
+    return new Promise((resolve) => {
+      const rec = sp.mediaRec;
+      rec.onstop = async () => {
+        sp.recOn = false;
+        $('spRec').textContent = '● Rekam Ulang';
+        $('spRec').className = 'p';
+        const durationSec = Math.max(1, Math.round((Date.now() - sp.recStart) / 1000));
+        if (!sp.chunks.length) {
+          resolve(null);
+          return;
+        }
+        $('spRecSt').textContent = 'Menyimpan audio...';
+        try {
+          const { finalBlob, audioMimeType, audioBase64 } = await convertRecordedChunks(sp.chunks, rec.mimeType);
+          sp.lastClip = { audioBase64, audioMimeType, durationSec };
+          if (sp.clipUrl) URL.revokeObjectURL(sp.clipUrl);
+          sp.clipUrl = URL.createObjectURL(finalBlob);
+          $('spPlayer').src = sp.clipUrl;
+          $('spPlayer').hidden = false;
+          $('spRecSt').textContent = `Audio tersimpan (${durationSec} dtk)`;
+          resolve(sp.lastClip);
+        } catch (err) {
+          $('spRecSt').textContent = `Gagal memproses audio: ${err.message}`;
+          resolve(null);
+        }
+      };
+      rec.stop();
+    });
+  }
+
+  function cleanupMedia() {
+    clearInterval(sp.tickId);
+    sp.tickId = null;
+    stopSpeech();
+    if (sp.mediaRec && sp.recOn) {
+      try {
+        sp.mediaRec.onstop = null;
+        sp.mediaRec.stop();
+      } catch {}
+    }
+    sp.recOn = false;
+    sp.micStream?.getTracks().forEach((t) => t.stop());
+    sp.micStream = null;
+    resetPreview();
+  }
+
+  function localSpeakingPack() {
+    const Q = getLocalBank();
+    const splitQ = (str) =>
+      String(str || '')
+        .split(/\n+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)] || '';
+    const p1List = (Q.speaking?.['Part 1'] || [])
+      .map((q, i) => ({ topic: `Bank Lokal #${i + 1}`, questions: splitQ(q) }))
+      .filter((f) => f.questions.length);
+    const p2 = pick(Q.speaking?.['Part 2'] || []);
+    const p3List = (Q.speaking?.['Part 3'] || [])
+      .map((q, i) => ({ topic: `Bank Lokal #${i + 1}`, questions: splitQ(q) }))
+      .filter((f) => f.questions.length);
+
+    return {
+      source: 'local',
+      parts: {
+        'Part 1': {
+          topic: 'Bank soal lokal',
+          frames: p1List.length
+            ? p1List
+            : [{ topic: 'Work & Everyday Life', questions: ['What do you do for work or study?', 'Do you enjoy it? Why?', 'What do you like most about your hometown?'] }],
+        },
+        'Part 2': { topic: 'Bank soal lokal', frames: [{ topic: 'Cue Card Lokal', questions: [p2] }] },
+        'Part 3': {
+          topic: 'Bank soal lokal',
+          frames: p3List.length
+            ? p3List
+            : [{ topic: 'Society & Technology', questions: ['How has technology changed the way people learn?', 'Should governments invest more in education?'] }],
+        },
+      },
+    };
+  }
+
+  function currentPartName() {
+    return sp.partsOrder[sp.partIdx];
+  }
+
+  function getPartFrames(partName) {
+    const p = sp.pack?.parts?.[partName];
+    if (!p) return [];
+    if (Array.isArray(p.frames) && p.frames.length) return p.frames;
+    if (Array.isArray(p.questions) && p.questions.length) return [{ topic: p.topic || 'General', questions: p.questions }];
+    return [];
+  }
+
+  function updateTimerDisplays() {
+    $('spTotalTm').textContent = fmt(sp.totalRem);
+    $('spPartTm').textContent = fmt(sp.partRem);
+    $('spQTm').textContent = fmt(sp.qRem);
+    $('spQTm').className = 'big' + (sp.qRem <= 10 ? ' low' : sp.qRem <= 20 ? ' warn' : '');
+    $('spPartTm').className = 'big' + (sp.partRem <= 15 ? ' low' : sp.partRem <= 30 ? ' warn' : '');
+  }
+
+  function startPart(idx) {
+    sp.partIdx = idx;
+    sp.frameIdx = 0;
+    sp.qIdx = 0;
+    const partName = currentPartName();
+    sp.partRem = PART_CFG[partName].totalSec;
+    sp.answers[partName] = [];
+    renderCurrentQuestion();
+    clearInterval(sp.tickId);
+    sp.tickId = setInterval(onTick, 1000);
+  }
+
+  async function renderCurrentQuestion() {
+    const partName = currentPartName();
+    const frames = getPartFrames(partName);
+    const frame = frames[sp.frameIdx] || { topic: 'General', questions: [''] };
+    const qs = frame.questions;
+    const qText = qs[sp.qIdx];
+    const cfg = PART_CFG[partName];
+
+    $('spPartLabel').textContent = `Sisa ${partName}`;
+    $('spMeta').textContent =
+      partName === 'Part 2'
+        ? `${partName} · Cue Card · Topik: ${frame.topic}`
+        : `${partName} · Topik ${sp.frameIdx + 1}: ${frame.topic} · Soal ${sp.qIdx + 1}/${qs.length}`;
+    $('spQ').textContent = qText;
+    $('spNote').value = '';
+    resetPreview();
+
+    if (partName === 'Part 2' && sp.phase !== 'speak') {
+      sp.phase = 'prep';
+      sp.qRem = cfg.prepSec;
+      $('spQLabel').textContent = 'Persiapan (Prep)';
+      $('spRec').hidden = true;
+      $('spPrepDone').hidden = false;
+      $('spNext').hidden = true;
+      $('spEndPart').hidden = true;
+      $('spRecSt').textContent = 'Gunakan 1 menit untuk membaca cue card & mencatat poin.';
+      $('spNote').placeholder = 'Catat poin-poin penting untuk cue card Anda (1 menit)...';
+      speakExaminer(`Now I am going to give you a topic. You have one minute to prepare. ${qText}`, sp.useTts);
+    } else {
+      sp.phase = 'speak';
+      sp.qRem = Math.min(cfg.qSec, sp.partRem);
+      $('spQLabel').textContent = partName === 'Part 2' ? 'Waktu Bicara' : 'Batas Soal Ini';
+      $('spRec').hidden = false;
+      $('spPrepDone').hidden = true;
+      $('spNext').hidden = false;
+      $('spEndPart').hidden = partName === 'Part 2';
+
+      const isLastInFrame = sp.qIdx >= qs.length - 1;
+      if (partName === 'Part 2') {
+        $('spNext').textContent = 'Selesai Part 2 →';
+      } else if (sp.partRem < MIN_NEXT_Q_SEC) {
+        $('spNext').textContent = `Selesai ${partName} →`;
+      } else if (isLastInFrame) {
+        $('spNext').textContent = 'Pindah Topik Berikutnya →';
+      } else {
+        $('spNext').textContent = 'Soal Berikutnya →';
+      }
+
+      $('spNote').placeholder = 'Opsional: catatan teks atau jawaban manual jika tidak rekam audio...';
+      if (partName === 'Part 2') {
+        speakExaminer('Please begin speaking now.', sp.useTts);
+      } else if (sp.qIdx === 0 && sp.frameIdx > 0) {
+        speakExaminer(`Now let's move on to another topic. ${qText}`, sp.useTts);
+      } else {
+        speakExaminer(qText, sp.useTts);
+      }
+
+      if (sp.autoRec) {
+        try {
+          await startRec();
+        } catch {
+          $('spRecSt').textContent = 'Klik Rekam untuk mulai bicara.';
+        }
+      } else {
+        $('spRec').textContent = '● Rekam';
+        $('spRec').className = 'p';
+        $('spRecSt').textContent = 'Klik ● Rekam untuk menjawab.';
+      }
+    }
+    updateTimerDisplays();
+  }
+
+  function onTick() {
+    if (!sp.active || sp.advancing) return;
+    if (sp.totalRem > 0) sp.totalRem--;
+    if (sp.partRem > 0) sp.partRem--;
+    if (sp.qRem > 0) sp.qRem--;
+    updateTimerDisplays();
+
+    if (sp.phase === 'prep' && sp.qRem <= 0) {
+      sp.phase = 'speak';
+      renderCurrentQuestion();
+      return;
+    }
+    if (sp.phase === 'speak' && (sp.qRem <= 0 || sp.partRem <= 0)) {
+      advanceStep(sp.partRem <= 0);
+    }
+  }
+
+  async function fetchExtraTopicFrame(partName, frames) {
+    try {
+      const excludeTopics = frames.map((f) => f.topic).filter(Boolean);
+      const j = await api.generateQuestion({ type: 'speaking', part: partName, topic: 'random', excludeTopics });
+      return j.frames?.length ? j.frames : [{ topic: j.topic, questions: j.questions }];
+    } catch {
+      return null;
+    }
+  }
+
+  async function advanceStep(forceEndPart) {
+    if (sp.advancing || !sp.active) return;
+    sp.advancing = true;
+    $('spNext').disabled = true;
+    $('spEndPart').disabled = true;
+    stopSpeech();
+
+    try {
+      const clip = sp.recOn ? await stopRec() : sp.lastClip;
+      const partName = currentPartName();
+      const frames = getPartFrames(partName);
+      const frame = frames[sp.frameIdx] || { topic: '', questions: [''] };
+
+      sp.answers[partName].push({
+        question: frame.questions[sp.qIdx],
+        topic: frame.topic,
+        response: $('spNote').value.trim(),
+        audioBase64: clip?.audioBase64 || undefined,
+        audioMimeType: clip?.audioMimeType || undefined,
+        durationSec: clip?.durationSec || 0,
+      });
+
+      if (!forceEndPart && sp.partRem >= MIN_NEXT_Q_SEC) {
+        if (sp.qIdx < frame.questions.length - 1) {
+          sp.qIdx++;
+          sp.phase = 'idle';
+          await renderCurrentQuestion();
+          return;
+        }
+        if (sp.frameIdx < frames.length - 1) {
+          sp.frameIdx++;
+          sp.qIdx = 0;
+          sp.phase = 'idle';
+          await renderCurrentQuestion();
+          return;
+        }
+        if (partName !== 'Part 2') {
+          $('spRecSt').textContent = 'Sisa waktu masih ada — menyiapkan topik baru...';
+          const extra = await fetchExtraTopicFrame(partName, frames);
+          if (extra?.length && sp.partRem >= MIN_NEXT_Q_SEC) {
+            sp.pack.parts[partName].frames = [...frames, ...extra];
+            sp.frameIdx++;
+            sp.qIdx = 0;
+            sp.phase = 'idle';
+            await renderCurrentQuestion();
+            return;
+          }
+        }
+      }
+      await finishCurrentPart();
+    } finally {
+      sp.advancing = false;
+      $('spNext').disabled = false;
+      $('spEndPart').disabled = false;
+    }
+  }
+
+  async function evaluateSinglePart(partName) {
+    const items = sp.answers[partName] || [];
+    const coveredTopics = [...new Set(items.map((i) => i.topic).filter(Boolean))];
+    const topic = coveredTopics.length ? coveredTopics.join(', ') : sp.pack.parts[partName]?.topic || '';
+    const result = await api.reviewSpeakingPart({ part: partName, topic, items });
+    return { part: partName, topic, hasAudio: items.some((i) => Boolean(i.audioBase64)), result };
+  }
+
+  function restartActionsHtml() {
+    return '<div class="row no-print" style="margin-top:12px"><button class="p" id="spRetrySame" type="button">Ulangi Soal yang Sama</button><button id="spResetNew" type="button">Reset &amp; Buat Soal Baru</button><button id="spPrint" type="button">Print / Simpan PDF</button></div>';
+  }
+
+  function bindRestartActions() {
+    if ($('spRetrySame')) $('spRetrySame').onclick = () => restartWithSameQuestions();
+    if ($('spResetNew')) $('spResetNew').onclick = () => exitToSetup();
+    if ($('spPrint')) $('spPrint').onclick = () => window.print();
+  }
+
+  async function finishCurrentPart() {
+    clearInterval(sp.tickId);
+    sp.tickId = null;
+    const partName = currentPartName();
+    const hasMoreParts = sp.partIdx < sp.partsOrder.length - 1;
+
+    if (sp.evalMode === 'per_part') {
+      $('spTest').hidden = true;
+      $('spOut').innerHTML = `<div class="card">Examiner sedang menilai ${esc(partName)}...</div>`;
+      try {
+        const report = await evaluateSinglePart(partName);
+        sp.partReports.push(report);
+        let nextBtn = '';
+        if (hasMoreParts) {
+          nextBtn = `<div class="row no-print" style="margin-top:10px"><button class="p" id="spContPart" type="button">Lanjut ke ${esc(sp.partsOrder[sp.partIdx + 1])} →</button><button id="spPrint" type="button">Print / Simpan PDF</button></div>`;
+        } else if (sp.partsOrder.length > 1) {
+          nextBtn = `<div class="row no-print" style="margin-top:10px"><button class="p" id="spFinishAll" type="button">Lihat Band Keseluruhan →</button><button id="spPrint" type="button">Print / Simpan PDF</button></div>`;
+        } else {
+          nextBtn = restartActionsHtml();
+        }
+        const singlePartNote =
+          sp.partsOrder.length === 1
+            ? '<div class="card m no-print">Catatan: Skor ini estimasi AI untuk 1 part saja. Untuk estimasi Band Speaking yang lebih akurat, pilih <b>Full Mock Test (Part 1–3)</b>.</div>'
+            : '';
+
+        $('spOut').innerHTML =
+          renderReviewCard(report.result, `${partName} · ${report.topic}`, { modeLabel: 'IELTS Speaking Assessment' }) +
+          singlePartNote +
+          nextBtn;
+
+        if ($('spContPart')) {
+          $('spContPart').onclick = () => {
+            $('spOut').innerHTML = '';
+            $('spTest').hidden = false;
+            sp.phase = 'idle';
+            startPart(sp.partIdx + 1);
+          };
+        }
+        if ($('spFinishAll')) $('spFinishAll').onclick = () => finalizeOverall();
+        bindRestartActions();
+      } catch (e) {
+        $('spOut').innerHTML =
+          `<div class="card del">Error menilai ${esc(partName)}: ${esc(e.message)}</div>` +
+          `<div class="row no-print"><button id="spRetryPart" class="p" type="button">Coba Nilai Ulang</button>${
+            hasMoreParts ? `<button id="spSkipPart" type="button">Lanjut ke ${esc(sp.partsOrder[sp.partIdx + 1])}</button>` : ''
+          }<button id="spBack" type="button">Kembali</button></div>`;
+        if ($('spRetryPart')) $('spRetryPart').onclick = () => finishCurrentPart();
+        if ($('spSkipPart')) {
+          $('spSkipPart').onclick = () => {
+            $('spOut').innerHTML = '';
+            $('spTest').hidden = false;
+            sp.phase = 'idle';
+            startPart(sp.partIdx + 1);
+          };
+        }
+        if ($('spBack')) $('spBack').onclick = () => exitToSetup();
+      }
+      return;
+    }
+
+    if (hasMoreParts) {
+      sp.phase = 'idle';
+      startPart(sp.partIdx + 1);
+    } else {
+      await evaluateAllAtEnd();
+    }
+  }
+
+  async function evaluateAllAtEnd() {
+    $('spTest').hidden = true;
+    sp.partReports = [];
+    for (let i = 0; i < sp.partsOrder.length; i++) {
+      const p = sp.partsOrder[i];
+      const items = sp.answers[p] || [];
+      const hasContent = items.some((it) => Boolean(it.audioBase64) || (it.response && it.response.trim()));
+      if (!hasContent) continue;
+      $('spOut').innerHTML = `<div class="card">Examiner sedang menilai ${esc(p)} (${i + 1}/${sp.partsOrder.length})...</div>`;
+      try {
+        sp.partReports.push(await evaluateSinglePart(p));
+      } catch (e) {
+        $('spOut').innerHTML =
+          `<div class="card del">Gagal menilai ${esc(p)}: ${esc(e.message)}</div>` +
+          `<div class="row no-print"><button class="p" id="spRetryAll" type="button">Coba Nilai Ulang</button><button id="spBack" type="button">Kembali</button></div>`;
+        $('spRetryAll').onclick = () => evaluateAllAtEnd();
+        $('spBack').onclick = () => exitToSetup();
+        return;
+      }
+    }
+    await finalizeOverall();
+  }
+
+  async function finalizeOverall() {
+    cleanupMedia();
+    sp.active = false;
+    if (!sp.partReports.length) {
+      $('spOut').innerHTML = '<div class="card del">Tidak ada jawaban yang terekam atau tertulis selama tes.</div>' + restartActionsHtml();
+      bindRestartActions();
+      return;
+    }
+    if (sp.partReports.length === 1) {
+      const r = sp.partReports[0];
+      const singleNote =
+        '<div class="card m no-print">Catatan: Skor ini estimasi AI untuk 1 part saja. Untuk estimasi Band Speaking yang lebih akurat, pilih <b>Full Mock Test (Part 1–3)</b>.</div>';
+      $('spOut').innerHTML =
+        renderReviewCard(r.result, `${r.part} · ${r.topic}`, { modeLabel: 'IELTS Speaking Assessment' }) +
+        singleNote +
+        restartActionsHtml();
+      bindRestartActions();
+      return;
+    }
+
+    $('spOut').innerHTML = '<div class="card">Menghitung Band Keseluruhan (Part 1–3)...</div>';
+    try {
+      const overall = await api.reviewOverall(sp.partReports);
+      $('spOut').innerHTML = renderOverallReport(overall) + restartActionsHtml();
+      bindRestartActions();
+    } catch (e) {
+      $('spOut').innerHTML = `<div class="card del">Error: ${esc(e.message)}</div>` + restartActionsHtml();
+      bindRestartActions();
+    }
+  }
+
+  async function restartWithSameQuestions() {
+    if (!sp.pack?.parts || !sp.partsOrder.length) {
+      exitToSetup();
+      return;
+    }
+    cleanupMedia();
+    sp.partIdx = 0;
+    sp.frameIdx = 0;
+    sp.qIdx = 0;
+    sp.phase = 'idle';
+    sp.advancing = false;
+    sp.answers = {};
+    sp.partReports = [];
+    $('spOut').innerHTML = '';
+    sp.autoRec = $('spAutoRec').checked;
+    sp.useTts = $('spTts').checked;
+    if (sp.autoRec) {
+      try {
+        await ensureMic();
+      } catch {
+        sp.autoRec = false;
+      }
+    }
+    sp.active = true;
+    sp.totalRem = sp.partsOrder.reduce((s, p) => s + PART_CFG[p].totalSec, 0);
+    $('totalBox').hidden = sp.partsOrder.length === 1;
+    $('spSetup').hidden = true;
+    $('spTest').hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    startPart(0);
+  }
+
+  function exitToSetup() {
+    cleanupMedia();
+    sp.active = false;
+    sp.advancing = false;
+    sp.frameIdx = 0;
+    sp.phase = 'idle';
+    $('spTest').hidden = true;
+    $('spSetup').hidden = false;
+    $('spOut').innerHTML = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  $('spStart').onclick = async () => {
+    const scope = $('spScope').value;
+    sp.evalMode = $('spEvalMode').value;
+    sp.autoRec = $('spAutoRec').checked;
+    sp.useTts = $('spTts').checked;
+    sp.partsOrder = scope === 'full' ? ['Part 1', 'Part 2', 'Part 3'] : [scope];
+    sp.partIdx = 0;
+    sp.frameIdx = 0;
+    sp.qIdx = 0;
+    sp.phase = 'idle';
+    sp.answers = {};
+    sp.partReports = [];
+    $('spOut').innerHTML = '';
+    $('spStart').disabled = true;
+    $('spSetupSt').textContent = 'Meminta izin mikrofon & menyiapkan soal examiner...';
+
+    try {
+      if (sp.autoRec) await ensureMic();
+    } catch {
+      sp.autoRec = false;
+      $('spSetupSt').textContent = 'Mikrofon tidak diizinkan (mode ketik teks aktif). Memuat soal...';
+    }
+
+    try {
+      if (scope === 'full') {
+        sp.pack = await api.generateSpeakingSession({ topic: $('spTopic').value });
+      } else {
+        const j = await api.generateQuestion({ type: 'speaking', part: scope, topic: $('spTopic').value });
+        const frames = j.frames?.length ? j.frames : [{ topic: j.topic, questions: j.questions }];
+        sp.pack = { parts: { [scope]: { topic: j.topic, frames, questions: j.questions } } };
+      }
+    } catch (e) {
+      sp.pack = localSpeakingPack();
+      $('spSetupSt').textContent = `Memakai soal lokal (${e.message})`;
+    }
+
+    sp.active = true;
+    sp.totalRem = sp.partsOrder.reduce((s, p) => s + PART_CFG[p].totalSec, 0);
+    $('totalBox').hidden = sp.partsOrder.length === 1;
+    $('spSetup').hidden = true;
+    $('spTest').hidden = false;
+    $('spStart').disabled = false;
+    $('spSetupSt').textContent = '';
+    startPart(0);
+  };
+
+  $('spSpeakBtn').onclick = () => speakExaminer($('spQ').textContent, true);
+  $('spPrepDone').onclick = () => {
+    if (sp.phase !== 'prep') return;
+    sp.phase = 'speak';
+    renderCurrentQuestion();
+  };
+  $('spRec').onclick = async () => {
+    if (sp.recOn) await stopRec();
+    else {
+      try {
+        await startRec();
+      } catch (e) {
+        $('spRecSt').textContent = e.message;
+      }
+    }
+  };
+  $('spNext').onclick = () => advanceStep(false);
+  $('spEndPart').onclick = () => advanceStep(true);
+  $('spCancel').onclick = () => exitToSetup();
+
+  async function startFromHistory(pack, partsOrder) {
+    sp.pack = pack;
+    sp.partsOrder = partsOrder;
+    sp.evalMode = $('spEvalMode').value || 'end';
+    await restartWithSameQuestions();
+  }
+
+  return {
+    startFromHistory,
+  };
+}

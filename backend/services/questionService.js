@@ -1,0 +1,115 @@
+const { config, getActiveModel } = require('../config/env');
+const { CRITERIA, pickRandomTopics, pickRandomTopic } = require('../constants/ielts');
+const { createApiError, runPrompt } = require('./aiClient');
+const { buildQuestionPrompt, buildSpeakingSessionPrompt, buildQuestionFromImagePrompt } = require('./prompts');
+
+function normalizeFrames(raw, fallbackTopic) {
+  if (Array.isArray(raw)) {
+    return raw
+      .map((f) => ({
+        topic: f?.topic || fallbackTopic,
+        questions: Array.isArray(f?.questions) ? f.questions.filter(Boolean) : [],
+      }))
+      .filter((f) => f.questions.length > 0);
+  }
+  const qs = Array.isArray(raw?.questions) ? raw.questions.filter(Boolean) : raw?.question ? [raw.question] : [];
+  return qs.length ? [{ topic: raw?.topic || fallbackTopic, questions: qs }] : [];
+}
+
+async function generateQuestion({ type, part, topic, avoidQuestion, excludeTopics = [] }) {
+  if (!CRITERIA[type]) {
+    throw createApiError(400, `Tipe tes tidak valid: ${type}`);
+  }
+
+  const chosenTopic = !topic || topic === 'random' ? pickRandomTopics(1, excludeTopics)[0] : topic;
+  const frameCount = type === 'speaking' && part === 'Part 1' ? 3 : type === 'speaking' && part === 'Part 3' ? 2 : 1;
+  const extraTopics = frameCount > 1 ? pickRandomTopics(frameCount - 1, [...excludeTopics, chosenTopic]) : [];
+  const topics = [chosenTopic, ...extraTopics];
+  const useSearch = type === 'writing' && part === 'Task 1' && config.aiProvider === 'gemini';
+
+  const out = await runPrompt(buildQuestionPrompt({ type, part, topics, avoidQuestion }), { useSearch });
+  const frames = out?.frames ? normalizeFrames(out.frames, chosenTopic) : normalizeFrames(out, chosenTopic);
+  const questions = frames.flatMap((f) => f.questions);
+
+  if (questions.length === 0) {
+    throw new Error('AI gagal menghasilkan soal yang valid');
+  }
+
+  return {
+    topic: frames[0].topic || chosenTopic,
+    question: questions[0],
+    questions,
+    frames,
+    visual: out.visual || null,
+    sourceLabel: out.sourceLabel || '',
+    groundingSources: out._groundingSources || [],
+    source: 'ai',
+    provider: config.aiProvider,
+    model: getActiveModel(),
+  };
+}
+
+async function generateSpeakingSession({ topic }) {
+  const mainTopic = !topic || topic === 'random' ? pickRandomTopic() : topic;
+  const part1Topics = pickRandomTopics(3, [mainTopic]);
+  const part3ExtraTopic = pickRandomTopics(1, [mainTopic, ...part1Topics])[0];
+
+  const out = await runPrompt(buildSpeakingSessionPrompt(part1Topics, mainTopic, part3ExtraTopic));
+  const part1Frames = normalizeFrames(out?.part1, part1Topics[0]);
+  const part2Q = out?.part2?.question;
+  const part3Frames = normalizeFrames(out?.part3, mainTopic);
+
+  if (!part1Frames.length || !part2Q || !part3Frames.length) {
+    throw new Error('AI gagal menyiapkan paket soal Speaking lengkap');
+  }
+
+  return {
+    source: 'ai',
+    provider: config.aiProvider,
+    model: getActiveModel(),
+    parts: {
+      'Part 1': {
+        topic: part1Frames.map((f) => f.topic).join(', '),
+        frames: part1Frames,
+        questions: part1Frames.flatMap((f) => f.questions),
+      },
+      'Part 2': {
+        topic: out.part2.topic || mainTopic,
+        frames: [{ topic: out.part2.topic || mainTopic, questions: [part2Q] }],
+        questions: [part2Q],
+      },
+      'Part 3': {
+        topic: part3Frames.map((f) => f.topic).join(', '),
+        frames: part3Frames,
+        questions: part3Frames.flatMap((f) => f.questions),
+      },
+    },
+  };
+}
+
+async function generateQuestionFromImage({ imageBase64, imageMimeType, part = 'Task 1' }) {
+  if (!imageBase64) {
+    throw createApiError(400, 'Gambar grafik belum di-upload.');
+  }
+  const cleanMime = (imageMimeType || 'image/png').split(';')[0].trim().toLowerCase();
+  const promptText = buildQuestionFromImagePrompt(part);
+  const inlineParts = [{ text: promptText }, { inlineData: { mimeType: cleanMime, data: imageBase64 } }];
+
+  const out = await runPrompt(promptText, { inlineParts });
+  if (!out?.question) {
+    throw new Error('AI gagal membaca soal dari gambar');
+  }
+  return {
+    topic: out.topic || 'Uploaded Chart',
+    question: out.question,
+    source: 'uploaded_image',
+    provider: config.aiProvider,
+    model: getActiveModel(),
+  };
+}
+
+module.exports = {
+  generateQuestion,
+  generateSpeakingSession,
+  generateQuestionFromImage,
+};

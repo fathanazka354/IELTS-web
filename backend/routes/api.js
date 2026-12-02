@@ -1,0 +1,79 @@
+const { config, getActiveModel } = require('../config/env');
+const { IELTS_TOPICS } = require('../constants/ielts');
+const { readQuestionsRaw, readHistory, deleteHistoryById } = require('../storage/jsonStore');
+const { createApiError } = require('../services/aiClient');
+const { generateQuestion, generateSpeakingSession, generateQuestionFromImage } = require('../services/questionService');
+const { reviewSingle, reviewSpeakingPart, summarizeFullSpeaking } = require('../services/reviewService');
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body));
+}
+
+async function readJsonBody(req) {
+  const chunks = [];
+  let totalBytes = 0;
+
+  for await (const chunk of req) {
+    totalBytes += chunk.length;
+    if (totalBytes > config.maxBodyBytes) {
+      throw createApiError(413, `Ukuran request melebihi batas (${Math.round(config.maxBodyBytes / 1048576)} MB)`);
+    }
+    chunks.push(chunk);
+  }
+
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return raw ? JSON.parse(raw) : {};
+}
+
+async function handleApiRequest(req, res, pathname) {
+  if (pathname === '/api/health' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, provider: config.aiProvider, model: getActiveModel() });
+  }
+  if (pathname === '/api/questions' && req.method === 'GET') {
+    return sendJson(res, 200, readQuestionsRaw());
+  }
+  if (pathname === '/api/topics' && req.method === 'GET') {
+    return sendJson(res, 200, { topics: IELTS_TOPICS });
+  }
+  if (pathname === '/api/questions/generate' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await generateQuestion(payload));
+  }
+  if (pathname === '/api/questions/from-image' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await generateQuestionFromImage(payload));
+  }
+  if (pathname === '/api/speaking/session' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await generateSpeakingSession(payload));
+  }
+  if (pathname === '/api/review' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await reviewSingle(payload));
+  }
+  if (pathname === '/api/review/part' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await reviewSpeakingPart(payload));
+  }
+  if (pathname === '/api/review/overall' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, summarizeFullSpeaking(payload.partReports || []));
+  }
+  if (pathname === '/api/history' && req.method === 'GET') {
+    return sendJson(res, 200, readHistory());
+  }
+  if (pathname === '/api/history' && req.method === 'DELETE') {
+    const urlObj = new URL(req.url, 'http://localhost');
+    const targetId = Number(urlObj.searchParams.get('id'));
+    deleteHistoryById(targetId);
+    return sendJson(res, 200, { ok: true });
+  }
+
+  sendJson(res, 404, { error: 'not found' });
+}
+
+module.exports = {
+  handleApiRequest,
+  sendJson,
+};

@@ -1,0 +1,12 @@
+# Environment variables (contains secrets)
+.env
+.env.*
+!.env.example
+
+# Runtime data
+data/history.json
+history.json
+
+# OS & Dependencies
+.DS_Store
+node_modules/

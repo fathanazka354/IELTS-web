@@ -1,0 +1,224 @@
+const { config } = require('../config/env');
+const { CRITERIA, TASK1_CHART_TYPES } = require('../constants/ielts');
+
+function buildWritingReviewPrompt({ part, question, response, words, visual, hasImage }) {
+  const minWords = part === 'Task 1' ? 150 : 250;
+  const taskSpecificRule =
+    part === 'Task 1'
+      ? 'Check whether there is a clear Overview summarizing main trends/differences (missing overview caps Task Achievement at Band 5.0-5.5), accurate data comparisons, no personal opinion/speculation, and clear grouping of data.'
+      : 'Check whether ALL parts of the prompt are answered, whether a clear position is maintained throughout, whether topic sentences & supporting examples/explanations are well developed (not over-generalized), and whether paragraphing is logical.';
+
+  const visualBlock = !hasImage && visual ? `\nReference chart/data shown to candidate:\n${JSON.stringify(visual)}` : '';
+  const imageRule = hasImage
+    ? '\nCRITICAL: The candidate uploaded their own Task 1 chart/table/diagram image (attached). Base ALL Task Achievement checks, exact number verification, trend comparisons, paragraph coaching, corrections, and the Model Rewrite STRICTLY on the attached image (do not reference any unrelated dataset).'
+    : '';
+
+  return `You are BOTH a strict IELTS Academic Writing Examiner (grading strictly by official band descriptors in 0.5 steps, no inflation) AND an experienced Band 8.5+ IELTS Writing Tutor giving meticulous, line-by-line coaching.
+
+Task: Writing ${part}
+Word count: ${words} (minimum target: ${minWords} words; penalise under-length, off-topic, or memorised templates).
+Criteria: ${CRITERIA.writing}.
+Task-specific checks: ${taskSpecificRule}${imageRule}
+
+Question (${part}):
+${question}${visualBlock}
+
+Candidate essay:
+"""${response}"""
+
+Tutor Coaching Requirements (VERY IMPORTANT — speak like a warm, sharp, human Band 8.5+ IELTS Writing Tutor, NOT a dry robotic checklist):
+1. "examiner_summary": Write 3-4 conversational, human sentences in ${config.feedbackLanguage} addressing the candidate directly ("kamu") — first acknowledge what genuinely works well in their ideas/structure, then clearly explain the 2-3 specific bottlenecks holding their score back from Band 7.5+ and how to fix them.
+2. "criteria": Evaluate all 4 official criteria with concrete, human explanations referencing exact phrases from the candidate's essay.
+3. "paragraph_feedback": Review the essay paragraph by paragraph (e.g., Introduction, Overview / Body 1, Body 2, Conclusion — or flag any missing section such as a missing Overview/Conclusion). For each section:
+   - "assessment": human coaching feedback (e.g., "Ide kamu di paragraf ini sudah bagus, tapi masih terlalu pendek/kurang penjelasan sebab-akibat sehingga argumen terasa menggantung...")
+   - "suggestion": concrete step-by-step improvement INCLUDING an example sentence/extension in English showing how to develop it.
+4. "corrections": Identify ALL noticeable language flaws across the essay (grammar, collocations, prepositions, register, articles, countable/uncountable nouns, subject-verb agreement, punctuation/comma splices). For each item:
+   - "category": one of "Collocation & Preposition", "Grammar & Syntax", "Vocabulary & Register", "Punctuation & Spelling"
+   - "original": exact phrase/clause from the essay
+   - "better": natural Band 7.5-8.5 correction
+   - "why": detailed, human tutor explanation in ${config.feedbackLanguage} (e.g., "Kata 'interest' pasangannya 'in' (interested in / interest in), bukan 'on' atau 'with'...", or explain why a phrase sounds informal/unnatural).
+5. "collocation_tips": Provide 4-6 high-value academic collocation & register upgrades tailored to this essay's vocabulary and topic ("weak_or_informal", "natural_collocation", "usage_note" in ${config.feedbackLanguage}).
+6. "upgraded_version": Rewrite the ENTIRE essay at Band ${config.targetUpgradeBand}+ (Band 8.0 standard) while preserving the candidate's core ideas/stance, demonstrating crisp paragraphing, natural academic collocations, and varied complex grammar.
+
+Reply with ONLY valid JSON, no markdown:
+{"examiner_summary":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"paragraph_feedback":[{"section":"","assessment":"","suggestion":""}],"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"upgraded_version":"","next_steps":[""]}
+Write all explanations (examiner_summary, comment, assessment, suggestion, why, usage_note, strengths, weaknesses, next_steps) in ${config.feedbackLanguage}; keep English quotes, corrections, collocations, and upgraded_version in natural academic English. Overall = average of criteria rounded IELTS-style.`;
+}
+
+function buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage }) {
+  const cleanText = (response || '').trim();
+  const words = cleanText ? cleanText.split(/\s+/).length : 0;
+
+  if (type === 'writing') {
+    return buildWritingReviewPrompt({ part, question, response: cleanText, words, visual, hasImage });
+  }
+
+  const modeRule = hasAudio
+    ? `The candidate's spoken answer is attached as an audio recording.
+1. Listen carefully and write a faithful verbatim transcript of what was ACTUALLY spoken into the "transcript" field (preserve grammar mistakes, pauses/hesitations, fillers like um/uh, self-corrections, and mispronounced words; do NOT silently fix errors in "transcript").${cleanText ? `\nCandidate's optional text note/draft: """${cleanText}"""` : ''}
+2. Evaluate Pronunciation DIRECTLY from the real audio: phoneme clarity, word stress, sentence stress, intonation, rhythm, connected speech, and specific mispronounced words.
+3. In "pronunciation_note", give specific real-audio delivery observations (pace, intonation, clarity, and concrete words to improve). Do NOT call it a low-confidence text estimate.`
+    : 'The response is an automatic transcript (no audio). Estimate Pronunciation only from indirect cues, set "pronunciation_note" to say it is a low-confidence estimate. Judge fillers, repetition, self-correction, and answer length for the part.';
+
+  const candidateBlock = hasAudio
+    ? 'Candidate response: [See attached audio recording]'
+    : `Candidate response:\n"""${cleanText}"""`;
+
+  return `You are a strict, experienced IELTS Academic ${type} examiner. Grade using the official public band descriptors, half-band steps (e.g. 6.5), no inflation.
+Criteria: ${CRITERIA[type]}.
+${modeRule}
+Question (${type} ${part}): ${question}
+${candidateBlock}
+Reply with ONLY valid JSON, no markdown:
+{"transcript":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"original":"","better":"","why":""}],"upgraded_version":"a Band ${config.targetUpgradeBand} rewrite of the response","next_steps":[""],"pronunciation_note":""}
+Write comments/why/next_steps in ${config.feedbackLanguage}; keep English quotes, transcript, and examples in English. Overall = average of criteria rounded IELTS-style.`;
+}
+
+function buildSpeakingPartReviewPrompt(part, items, hasAnyAudio) {
+  const lengthGuide =
+    part === 'Part 1'
+      ? 'Part 1 answers should ideally be 2-4 natural sentences (~20-40 seconds) with a clear answer + reason/example.'
+      : part === 'Part 2'
+        ? 'Part 2 should be a sustained 1.5-2 minute cohesive story covering all cue card points with rich detail.'
+        : 'Part 3 answers should be developed analytical responses (3-5+ sentences, ~35-60 seconds) explaining why, giving broader examples, or contrasting perspectives.';
+
+  const audioRule = hasAnyAudio
+    ? `Audio recordings for each answered question are attached in the exact order listed below.
+1. For EVERY question listed below, create an entry in "items_feedback" in the exact same order:
+   - "question": repeat the exact question asked.
+   - "transcript": transcribe verbatim what was ACTUALLY spoken from that audio (preserve grammar mistakes, pauses, fillers like um/uh, and self-corrections; do NOT fix errors in "transcript"). If skipped, write "[Tidak dijawab]".
+   - "what_to_improve": write warm, human, specific tutor coaching in ${config.feedbackLanguage} addressing the candidate directly ("kamu"). Cover: (a) idea quality & answer length (${lengthGuide} — e.g. "Ide kamu bagus tentang ..., tapi jawabannya masih terlalu singkat / kurang contoh konkret..."), (b) concrete example of how to expand the idea + why, and (c) grammar/collocation/vocabulary slips with exact quotes.
+   - "recommended_answer": a natural, high-scoring Band ${config.targetUpgradeBand}+ spoken model answer in English for THIS exact question, improving and expanding the candidate's own idea.
+   - "pronunciation_focus": 2-3 specific English words/phrases from this item that the candidate mispronounced or should practice, each with {"word":"","ipa":"","tip":""} ("tip" in ${config.feedbackLanguage} explaining syllable stress, vowel/consonant sound, and natural rhythm).
+2. Evaluate Pronunciation DIRECTLY from the real audio recordings (phoneme clarity, word/sentence stress, intonation, rhythm, connected speech, and mispronounced words).
+3. In "pronunciation_note", summarize specific real-audio delivery observations (pace, intonation, clarity) in human coaching tone. Do NOT call it a low-confidence text estimate.
+4. In "pronunciation_drill", list 4-6 key English words/phrases across this Part that need pronunciation practice with {"word":"","ipa":"","tip":""}.`
+    : `Responses are text transcripts (no audio). For EVERY question listed below, fill "items_feedback" with "question", "transcript", rich human tutor coaching "what_to_improve" in ${config.feedbackLanguage} (covering idea quality, answer length, grammar/collocations, and concrete expansion examples), natural Band ${config.targetUpgradeBand}+ "recommended_answer" in English, and 2-3 useful "pronunciation_focus" words ({"word":"","ipa":"","tip":""}). Also fill "pronunciation_drill" with 4-6 useful words from the candidate's/model answers. Estimate Pronunciation only from indirect cues and note in "pronunciation_note" that it is a low-confidence estimate.`;
+
+  const itemSummary = items
+    .map((item, idx) => {
+      const textPart = (item.response || '').trim();
+      const status = item.audioBase64
+        ? `[Audio clip #${idx + 1} attached${item.durationSec ? `, ${item.durationSec}s` : ''}${textPart ? `; note: "${textPart}"` : ''}]`
+        : textPart
+          ? `"""${textPart}"""`
+          : '[No answer / skipped due to time]';
+      return `Question ${idx + 1}: ${item.question}\nAnswer ${idx + 1}: ${status}`;
+    })
+    .join('\n\n');
+
+  return `You are BOTH a strict, experienced IELTS Academic Speaking Examiner (grading strictly in 0.5 band steps, no inflation) AND a warm, insightful Band 8.5+ IELTS Speaking Coach.
+Criteria: ${CRITERIA.speaking}.
+${audioRule}
+
+${itemSummary}
+
+Reply with ONLY valid JSON, no markdown:
+{"examiner_summary":"","items_feedback":[{"question":"","transcript":"","what_to_improve":"","recommended_answer":"","pronunciation_focus":[{"word":"","ipa":"","tip":""}]}],"pronunciation_drill":[{"word":"","ipa":"","tip":""}],"criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"next_steps":[""],"pronunciation_note":""}
+Write examiner_summary/comments/what_to_improve/tip/why/next_steps in ${config.feedbackLanguage} in natural, encouraging yet honest human tutor style; keep English quotes, transcripts, recommended_answer, and words in natural English. Overall = average of criteria rounded IELTS-style.`;
+}
+
+function buildQuestionPrompt({ type, part, topics, avoidQuestion }) {
+  const mainTopic = topics[0];
+
+  if (type === 'speaking' && part === 'Part 1') {
+    const tList = topics.slice(0, 3);
+    const avoidNote = avoidQuestion ? `\nAvoid repeating: """${avoidQuestion}"""` : '';
+    return `You are an official IELTS Academic speaking examiner.
+Generate authentic IELTS Speaking Part 1 interview frames across ${tList.length} different everyday topics so the examiner can switch topics naturally during the 4-5 minute Part 1 window:
+${tList.map((t, i) => `- Topic ${i + 1}: ${t} (3 natural personal interview questions)`).join('\n')}${avoidNote}
+Reply with ONLY valid JSON, no markdown:
+{"frames":[${tList.map((t) => `{"topic":"${t}","questions":["","",""]}`).join(',')}]}
+Write all questions in natural British/International exam English.`;
+  }
+
+  if (type === 'speaking' && part === 'Part 3') {
+    const tList = topics.slice(0, 2);
+    const avoidNote = avoidQuestion ? `\nAvoid repeating: """${avoidQuestion}"""` : '';
+    return `You are an official IELTS Academic speaking examiner.
+Generate authentic IELTS Speaking Part 3 analytical discussion frames across ${tList.length} topics so the examiner can switch to a second abstract topic if time remains during the 4-5 minute Part 3 window:
+${tList.map((t, i) => `- Topic ${i + 1}: ${t} (4 abstract analytical discussion questions)`).join('\n')}${avoidNote}
+Reply with ONLY valid JSON, no markdown:
+{"frames":[${tList.map((t) => `{"topic":"${t}","questions":["","","",""]}`).join(',')}]}
+Write all questions in natural British/International exam English.`;
+  }
+
+  if (type === 'writing' && part === 'Task 1') {
+    const chosenChart = TASK1_CHART_TYPES[Math.floor(Math.random() * TASK1_CHART_TYPES.length)];
+    const avoidNote = avoidQuestion ? `\nMake sure it is clearly different from:\n"""${avoidQuestion}"""` : '';
+
+    return `You are an official IELTS Academic test writer.
+Create 1 realistic IELTS Academic Writing Task 1 task on topic "${mainTopic}" using a "${chosenChart}" visual.
+- Use Google Search (if available) to find real, verifiable public statistics from a trusted institution (e.g. Our World in Data, World Bank, IEA, UNESCO, WHO, OECD, UN, or official national statistics) related to "${mainTopic}".
+- Put ONLY the clean IELTS prompt text in "question" (do NOT dump raw pipe-separated table text in "question"), ending with "Summarise the information by selecting and reporting the main features, and make comparisons where relevant."
+- Put the chart/diagram structure in "visual":
+  - If visual.type is "line", "bar", or "table": include "title", "unit" (e.g. "%", "million tonnes"), "labels" (4-6 X-axis years/categories), and "series" (2-4 series with numeric "values" matching labels length).
+  - If visual.type is "pie": include "title", "unit" ("%"), "labels" (4-6 slices), and 1 series [{"name":"Share","values":[...]}] summing to ~100.
+  - If visual.type is "process": include "title" and "steps" (5-7 clear sequential stages as strings), with empty "labels":[] and "series":[].
+- Put the organization name & year in "sourceLabel" (e.g. "World Bank / Our World in Data (2023)").${avoidNote}
+
+Reply with ONLY valid JSON, no markdown:
+{"topic":"${mainTopic}","question":"...","sourceLabel":"...","visual":{"type":"${chosenChart}","title":"...","unit":"","labels":[],"series":[{"name":"","values":[]}],"steps":[]}}
+Write in natural British/International exam English.`;
+  }
+
+  const formatGuide = {
+    'speaking:Part 2':
+      'Create 1 realistic IELTS Speaking Part 2 Cue Card: start with "Describe ..." followed by "You should say:", 3 concise bullet points, and "and explain ...". Return it as a single-item array in "questions".',
+    'writing:Task 2':
+      'Create 1 realistic IELTS Academic Writing Task 2 essay prompt using authentic IELTS phrasing (e.g. "To what extent do you agree or disagree?", "Discuss both views and give your own opinion.", or "What problems does this cause and what solutions can you suggest?").',
+  };
+
+  const guide = formatGuide[`${type}:${part}`] || `Create an authentic IELTS ${type} ${part} question.`;
+  const avoidNote = avoidQuestion
+    ? `\nMake sure it is clearly different from this previous question:\n"""${avoidQuestion}"""`
+    : '';
+  const schema = type === 'speaking' ? `{"topic":"${mainTopic}","questions":["..."]}` : `{"topic":"${mainTopic}","question":"..."}`;
+
+  return `You are an official IELTS Academic test writer and examiner.
+Generate fresh, authentic IELTS-exam-style prompt(s) modeled on real past IELTS test papers and difficulty.
+Section: ${type} - ${part}
+Topic: ${mainTopic}
+Instructions: ${guide}${avoidNote}
+Reply with ONLY valid JSON, no markdown:
+${schema}
+Write in natural British/International exam English.`;
+}
+
+function buildSpeakingSessionPrompt(part1Topics, mainTopic, part3ExtraTopic) {
+  return `You are an official IELTS Academic speaking examiner preparing a full 12-14 minute Speaking Mock Test (Part 1, Part 2, Part 3).
+Generate authentic IELTS-exam-style prompts modeled on real past IELTS test papers:
+- Part 1 (4-5 minutes across 3 different everyday topics so you switch topic smoothly if time remains):
+  1) ${part1Topics[0]}: 3 short personal interview questions
+  2) ${part1Topics[1]}: 3 short personal interview questions
+  3) ${part1Topics[2]}: 3 short personal interview questions
+- Part 2 (Topic: ${mainTopic}): 1 Cue Card ("Describe ...\\nYou should say:\\n- ...\\n- ...\\n- ...\\nand explain ...").
+- Part 3 (4-5 minutes across 2 analytical topics):
+  1) Connected abstract follow-up to Part 2 topic "${mainTopic}": 4 analytical discussion questions
+  2) Second abstract topic "${part3ExtraTopic}" if time remains: 4 analytical discussion questions
+
+Reply with ONLY valid JSON, no markdown:
+{"part1":[${part1Topics.map((t) => `{"topic":"${t}","questions":["","",""]}`).join(',')}],"part2":{"topic":"${mainTopic}","question":""},"part3":[{"topic":"${mainTopic}","questions":["","","",""]},{"topic":"${part3ExtraTopic}","questions":["","","",""]}]}
+Write all questions in natural exam English.`;
+}
+
+function buildQuestionFromImagePrompt(part = 'Task 1') {
+  return `You are an official IELTS Academic test writer.
+Carefully inspect the uploaded Task 1 image (it may contain one or multiple charts, pie charts, tables, line/bar graphs, maps, or process diagrams, and may or may not already include prompt text).
+1. Identify the concise topic name (2-6 words in English, e.g. "Library Users & Satisfaction").
+2. Write the exact, natural IELTS Academic Writing ${part} prompt for THIS uploaded image:
+   - If the image already shows a printed IELTS question prompt, transcribe it cleanly.
+   - If the image only shows the chart/table/diagram without the prompt sentence, write an authentic IELTS prompt accurately naming all visual components (e.g., "The pie chart shows ... while the table compares ...") followed by "\\n\\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant."
+Reply with ONLY valid JSON, no markdown:
+{"topic":"","question":""}
+Write in natural British/International exam English.`;
+}
+
+module.exports = {
+  buildWritingReviewPrompt,
+  buildReviewPrompt,
+  buildSpeakingPartReviewPrompt,
+  buildQuestionPrompt,
+  buildSpeakingSessionPrompt,
+  buildQuestionFromImagePrompt,
+};

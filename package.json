@@ -1,0 +1,15 @@
+{
+  "name": "ielts-assessment-studio",
+  "version": "1.0.0",
+  "description": "Zero-dependency IELTS Academic Speaking & Writing AI Mock Test simulator with modular backend and frontend.",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "check": "node -c backend/server.js && node -c server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}

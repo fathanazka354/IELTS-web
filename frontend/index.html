@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>IELTS Assessment Studio</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <main>
+    <header class="topbar no-print">
+      <div>
+        <h1 class="brand-title">IELTS Assessment Studio</h1>
+        <div class="brand-sub">Academic Speaking &amp; Writing Simulator</div>
+      </div>
+      <nav class="nav-tabs" aria-label="Navigasi tes">
+        <button id="tS" class="on" type="button">Speaking</button>
+        <button id="tW" type="button">Writing</button>
+        <button id="tH" type="button">Riwayat</button>
+      </nav>
+    </header>
+
+    <!-- SPEAKING SECTION -->
+    <section id="spSection">
+      <div id="spSetup" class="card">
+        <h2 class="card-title">Pengaturan Tes Speaking</h2>
+        <p class="m" style="margin:0 0 10px">Sesuaikan format simulasi, topik, dan cara penilaian sebelum memulai sesi.</p>
+        <div class="form-grid">
+          <div class="opt">
+            <label for="spScope">Cakupan Tes</label>
+            <select id="spScope">
+              <option value="full">Full Mock Test (Part 1 → Part 2 → Part 3)</option>
+              <option value="Part 1">Part 1 saja (Interview · 04:30)</option>
+              <option value="Part 2">Part 2 saja (Cue Card · 1m prep + 2m bicara)</option>
+              <option value="Part 3">Part 3 saja (Diskusi Abstrak · 05:00)</option>
+            </select>
+          </div>
+          <div class="opt">
+            <label for="spEvalMode">Mode Penilaian</label>
+            <select id="spEvalMode">
+              <option value="end">Nilai di Akhir Semua (Simulasi Ujian Asli)</option>
+              <option value="per_part">Nilai per Part (Feedback Tiap Selesai Part)</option>
+            </select>
+          </div>
+          <div class="opt full">
+            <label for="spTopic">Topik Soal</label>
+            <select id="spTopic"><option value="random">Topik: Acak (seperti ujian asli)</option></select>
+          </div>
+        </div>
+        <div class="prefs">
+          <label class="chk"><input type="checkbox" id="spAutoRec" checked> Otomatis rekam mikrofon saat pertanyaan muncul (izin diminta sekali di awal)</label>
+          <label class="chk"><input type="checkbox" id="spTts" checked> Bacakan pertanyaan otomatis dengan suara examiner (Text-to-Speech)</label>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button id="spStart" class="p" type="button">Mulai Tes Speaking</button>
+          <span class="m" id="spSetupSt"></span>
+        </div>
+        <div class="spec-strip">
+          <span><b>Part 1:</b> 04:30 (multi-topik otomatis jika masih ada waktu)</span>
+          <span><b>Part 2:</b> 01:00 persiapan + 02:00 bicara</span>
+          <span><b>Part 3:</b> 05:00 (multi-topik abstrak)</span>
+          <span><b>Total:</b> ~12–13 menit</span>
+        </div>
+      </div>
+
+      <div id="spTest" hidden>
+        <div class="card">
+          <div class="timers">
+            <div class="tbox" id="totalBox"><div class="lbl">Total Tes</div><div class="big" id="spTotalTm">12:30</div></div>
+            <div class="tbox"><div class="lbl" id="spPartLabel">Sisa Part</div><div class="big" id="spPartTm">04:30</div></div>
+            <div class="tbox"><div class="lbl" id="spQLabel">Batas Soal Ini</div><div class="big" id="spQTm">00:55</div></div>
+          </div>
+          <div class="row-between">
+            <span class="pill" id="spMeta">Part 1 · Soal 1</span>
+            <div class="row">
+              <button id="spSpeakBtn" type="button" class="ghost">🔊 Ulangi Soal</button>
+              <button id="spCancel" type="button" class="ghost">Batalkan</button>
+            </div>
+          </div>
+          <p class="q" id="spQ"></p>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <button id="spRec" class="p" type="button">● Rekam</button>
+            <button id="spPrepDone" class="p" type="button" hidden>Mulai Bicara Sekarang →</button>
+            <button id="spNext" class="p" type="button">Soal Berikutnya →</button>
+            <button id="spEndPart" type="button" hidden>Akhiri Part Ini</button>
+            <span class="m" id="spRecSt"></span>
+          </div>
+          <audio id="spPlayer" controls hidden></audio>
+          <textarea id="spNote" style="margin-top:12px;min-height:95px" placeholder="Opsional: catatan poin atau jawaban manual..."></textarea>
+        </div>
+      </div>
+
+      <div id="spOut"></div>
+    </section>
+
+    <!-- WRITING SECTION -->
+    <section id="wrSection" hidden>
+      <div id="wrWork">
+        <div class="card">
+          <div class="row-between">
+            <div class="row">
+              <select id="wrPart"><option>Task 1</option><option>Task 2</option></select>
+              <select id="wrTopic"><option value="random">Topik: Acak</option></select>
+              <button id="wrGen" class="p" type="button">Soal AI Baru</button>
+              <button id="wrRnd" type="button">Soal Lokal</button>
+            </div>
+            <div class="tbox" style="padding:6px 12px"><div class="lbl">Sisa Waktu</div><div class="big" id="wrTm" style="font-size:18px">20:00</div></div>
+          </div>
+          <div class="row" style="margin-top:10px"><span class="pill" id="wrMeta">Menyiapkan soal...</span></div>
+          <p class="q" id="wrQ"></p>
+          <div id="wrVisual" hidden></div>
+          <div id="wrUploadBox" style="margin-top:12px">
+            <div class="row">
+              <input type="file" id="wrImg" accept="image/*" hidden>
+              <button type="button" id="wrImgBtn">Upload Gambar Grafik/Soal Sendiri (Opsional)</button>
+              <button type="button" id="wrImgClear" class="ghost" hidden>Hapus Gambar</button>
+            </div>
+            <img id="wrImgPreview" class="wr-img-prev" hidden alt="Task 1 uploaded chart">
+          </div>
+        </div>
+        <div class="card">
+          <textarea id="wrAns" placeholder="Tulis jawaban Writing Anda di sini..."></textarea>
+          <div class="row-between" style="margin-top:10px">
+            <span class="m" id="wrWc">0 kata · Target min. 150 kata</span>
+            <button id="wrGo" class="p" type="button">Minta Review Examiner</button>
+          </div>
+        </div>
+      </div>
+      <div id="wrResultView" hidden></div>
+    </section>
+
+    <!-- HISTORY SECTION -->
+    <section id="hist" hidden>
+      <div id="histList"></div>
+      <div id="histDetail" hidden></div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+import { esc, formatReportDate } from './utils.js';
+import { playBtnHtml } from './audio.js';
+import { renderTask1Visual } from './charts.js';
+
+export function renderReportBody(j, opts = {}) {
+  const listHtml = (arr) =>
+    arr && arr.length ? `<ul class="rpt-list">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="m">-</p>';
+
+  const summaryHtml = j.examiner_summary
+    ? `<div class="rpt-sec"><h3>Examiner Coaching Summary</h3><div class="coach-box">${esc(j.examiner_summary)}</div></div>`
+    : '';
+
+  let itemsHtml = '';
+  if (j.items_feedback?.length) {
+    itemsHtml =
+      `<div class="rpt-sec"><h3>Question-by-Question Review &amp; Model Answers</h3>` +
+      j.items_feedback
+        .map((item, i) => {
+          const pFocus = item.pronunciation_focus?.length
+            ? `<div class="rpt-qa-lbl">Pronunciation Focus</div><div class="pron-list">` +
+              item.pronunciation_focus
+                .map(
+                  (pf) => `
+              <div class="pron-item">
+                <div><b>${esc(pf.word)}</b> ${pf.ipa ? `<span class="ipa">${esc(pf.ipa)}</span>` : ''}<div class="m">${esc(pf.tip || '')}</div></div>
+                <div class="row no-print" style="gap:5px">${playBtnHtml(pf.word, '🔊 Play', 0.9)}${playBtnHtml(pf.word, '🔊 Lambat', 0.68)}</div>
+              </div>`
+                )
+                .join('') +
+              '</div>'
+            : '';
+
+          return `<div class="rpt-qa">
+            <div class="rpt-qa-q">Question ${i + 1}: ${esc(item.question)}</div>
+            <div class="rpt-qa-lbl">Candidate Response (Transcript)</div>
+            <p class="rpt-qa-txt">${esc(item.transcript || '-')}</p>
+            <div class="rpt-qa-lbl">Examiner Notes &amp; Improvements</div>
+            <p class="rpt-qa-txt">${esc(item.what_to_improve || '-')}</p>
+            <div class="rpt-qa-lbl" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span>Recommended Answer (Band 7.5+)</span>
+              ${playBtnHtml(item.recommended_answer, '🔊 Dengarkan', 0.94)}
+              ${playBtnHtml(item.recommended_answer, '🔊 Lambat', 0.74)}
+            </div>
+            <p class="rpt-qa-txt">${esc(item.recommended_answer || '-')}</p>
+            ${pFocus}
+          </div>`;
+        })
+        .join('') +
+      '</div>';
+  } else if (j.transcripts?.length) {
+    itemsHtml =
+      `<div class="rpt-sec"><h3>Candidate Responses</h3>` +
+      j.transcripts
+        .map((t, i) => `<div class="rpt-qa"><div class="rpt-qa-q">Question ${i + 1}: ${esc(t.question)}</div><p class="rpt-qa-txt">${esc(t.transcript || '-')}</p></div>`)
+        .join('') +
+      '</div>';
+  } else if (opts.questionText || opts.candidateText || j.transcript || opts.visual || opts.imageUrl) {
+    const visualHtml = renderTask1Visual(opts.visual, opts.sourceLabel, opts.groundingSources, opts.imageUrl);
+    itemsHtml = `<div class="rpt-sec"><h3>Task &amp; Candidate Response</h3>
+      ${opts.questionText ? `<div class="rpt-qa"><div class="rpt-qa-lbl">Prompt</div><p class="rpt-qa-txt">${esc(opts.questionText)}</p>${visualHtml}</div>` : visualHtml}
+      <div class="rpt-qa"><div class="rpt-qa-lbl">${j.transcript ? 'Transcript' : 'Candidate Response'}</div><p class="rpt-qa-txt">${esc(j.transcript || opts.candidateText || '-')}</p></div>
+    </div>`;
+  }
+
+  const criteriaRows = (j.criteria || [])
+    .map((c) => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${esc(c.band)}</td><td>${esc(c.comment)}</td></tr>`)
+    .join('');
+  const criteriaTbl = criteriaRows
+    ? `<div class="rpt-sec"><h3>Criteria Assessment</h3><table class="rpt-tbl"><thead><tr><th>Criterion</th><th style="width:72px;text-align:center">Band</th><th>Examiner Assessment</th></tr></thead><tbody>${criteriaRows}</tbody></table></div>`
+    : '';
+
+  const paraHtml = j.paragraph_feedback?.length
+    ? `<div class="rpt-sec"><h3>Paragraph-by-Paragraph Coaching</h3>` +
+      j.paragraph_feedback
+        .map(
+          (p) => `<div class="rpt-qa">
+            <div class="rpt-qa-q">${esc(p.section)}</div>
+            <div class="rpt-qa-lbl">Assessment</div>
+            <p class="rpt-qa-txt">${esc(p.assessment || '-')}</p>
+            <div class="rpt-qa-lbl">How to Improve</div>
+            <p class="rpt-qa-txt">${esc(p.suggestion || '-')}</p>
+          </div>`
+        )
+        .join('') +
+      '</div>'
+    : '';
+
+  const hasCat = (j.corrections || []).some((c) => Boolean(c.category));
+  const corrRows = (j.corrections || [])
+    .map(
+      (c) =>
+        `<tr>${hasCat ? `<td><span class="pill">${esc(c.category || 'General')}</span></td>` : ''}<td>${esc(c.original)}</td><td><b>${esc(c.better)}</b></td><td>${esc(c.why)}</td></tr>`
+    )
+    .join('');
+  const corrTbl = corrRows
+    ? `<div class="rpt-sec"><h3>Detailed Language &amp; Collocation Corrections</h3><table class="rpt-tbl"><thead><tr>${hasCat ? '<th>Category</th>' : ''}<th>Original</th><th>Suggested Revision</th><th>Tutor Explanation</th></tr></thead><tbody>${corrRows}</tbody></table></div>`
+    : '';
+
+  const collRows = (j.collocation_tips || [])
+    .map(
+      (c) =>
+        `<tr><td>${esc(c.weak_or_informal)}</td><td><b>${esc(c.natural_collocation)}</b> ${playBtnHtml(c.natural_collocation, '🔊', 0.9)}</td><td>${esc(c.usage_note)}</td></tr>`
+    )
+    .join('');
+  const collTbl = collRows
+    ? `<div class="rpt-sec"><h3>Academic Collocations &amp; Register Upgrades</h3><table class="rpt-tbl"><thead><tr><th>Instead Of</th><th>Natural Band 7.5+ Collocation</th><th>Tutor Note</th></tr></thead><tbody>${collRows}</tbody></table></div>`
+    : '';
+
+  const drillRows = (j.pronunciation_drill || [])
+    .map(
+      (p) =>
+        `<tr><td><b>${esc(p.word)}</b><br><span class="ipa">${esc(p.ipa || '')}</span></td><td>${esc(p.tip || '')}</td><td class="no-print" style="white-space:nowrap">${playBtnHtml(p.word, '🔊 Play', 0.9)} ${playBtnHtml(p.word, '🔊 Lambat', 0.68)}</td></tr>`
+    )
+    .join('');
+  const drillTbl = drillRows
+    ? `<div class="rpt-sec"><h3>Pronunciation Practice &amp; Audio Guide</h3><table class="rpt-tbl"><thead><tr><th>Word / Phrase &amp; IPA</th><th>How to Pronounce Correctly</th><th class="no-print">Audio</th></tr></thead><tbody>${drillRows}</tbody></table></div>`
+    : '';
+
+  const pronHtml = j.pronunciation_note
+    ? `<div class="rpt-sec"><h3>Delivery &amp; Pronunciation Notes</h3><p class="rpt-qa-txt">${esc(j.pronunciation_note)}</p></div>`
+    : '';
+  const swHtml = `<div class="rpt-sec rpt-cols"><div><h3>Key Strengths</h3>${listHtml(j.strengths)}</div><div><h3>Areas for Improvement</h3>${listHtml(j.weaknesses)}</div></div>`;
+  const upgHtml = j.upgraded_version
+    ? `<div class="rpt-sec"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Model Rewrite (Band 7.5+)</span> ${playBtnHtml(j.upgraded_version, '🔊 Dengarkan', 0.94)}</h3><div class="rpt-qa"><p class="rpt-qa-txt">${esc(j.upgraded_version)}</p></div></div>`
+    : '';
+  const nextHtml = j.next_steps?.length
+    ? `<div class="rpt-sec"><h3>Action Plan</h3>${listHtml(j.next_steps)}</div>`
+    : '';
+
+  return summaryHtml + criteriaTbl + itemsHtml + paraHtml + pronHtml + drillTbl + swHtml + corrTbl + collTbl + upgHtml + nextHtml;
+}
+
+export function renderReviewCard(j, title, opts = {}) {
+  const heading = opts.modeLabel || 'IELTS Mock Test Assessment Report';
+  return `<article class="rpt">
+    <header class="rpt-head">
+      <div>
+        <div class="rpt-kicker">${esc(heading)}</div>
+        <h2 class="rpt-title">${esc(title || 'Assessment Summary')}</h2>
+        <div class="rpt-meta">Date: ${esc(formatReportDate(opts.reportDate))}</div>
+      </div>
+      <div class="rpt-score"><div class="lbl">Overall Band</div><div class="val">${esc(j.overall)}</div></div>
+    </header>
+    ${renderReportBody(j, opts)}
+    <footer class="rpt-foot">Mock test evaluation report for practice purposes. Official IELTS scores are awarded solely by certified IELTS examiners.</footer>
+  </article>`;
+}
+
+export function renderOverallReport(o, opts = {}) {
+  const criteriaRows = (o.criteria || [])
+    .map((c) => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${esc(c.band)}</td><td>${esc(c.comment)}</td></tr>`)
+    .join('');
+
+  const partsHtml = (o.partBreakdown || [])
+    .map(
+      (p) => `<section>
+        <div class="rpt-part-hdr"><span>${esc(p.part)}${p.topic ? ` — ${esc(p.topic)}` : ''}</span><span>Part Band: ${esc(p.overall)}</span></div>
+        ${renderReportBody(p)}
+      </section>`
+    )
+    .join('');
+
+  return `<article class="rpt">
+    <header class="rpt-head">
+      <div>
+        <div class="rpt-kicker">IELTS Speaking Mock Test</div>
+        <h2 class="rpt-title">Full Assessment Report (Part 1–3)</h2>
+        <div class="rpt-meta">Date: ${esc(formatReportDate(opts.reportDate))} · Format: Full Speaking Simulation</div>
+      </div>
+      <div class="rpt-score"><div class="lbl">Overall Band</div><div class="val">${esc(o.overall)}</div></div>
+    </header>
+    <div class="rpt-sec">
+      <h3>Overall Band Breakdown</h3>
+      <table class="rpt-tbl"><thead><tr><th>Criterion</th><th style="width:72px;text-align:center">Band</th><th>Cross-Part Summary</th></tr></thead><tbody>${criteriaRows}</tbody></table>
+    </div>
+    ${partsHtml}
+    <footer class="rpt-foot">Mock test evaluation report for practice purposes. Official IELTS scores are awarded solely by certified IELTS examiners.</footer>
+  </article>`;
+}

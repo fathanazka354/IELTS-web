@@ -1,0 +1,352 @@
+import { $, esc, fmt } from './utils.js';
+import { api } from './api.js';
+import { renderTask1Visual } from './charts.js';
+import { renderReviewCard } from './report.js';
+
+const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
+
+export function createWritingModule(getLocalBank) {
+  let wrCur = '';
+  let wrCurTopic = '';
+  let wrVisual = null;
+  let wrSourceLabel = '';
+  let wrGroundingSources = [];
+  let wrImageBase64 = '';
+  let wrImageMimeType = '';
+  let wrImageDataUrl = '';
+  let wrTmr = null;
+  let wrT0 = 0;
+  let wrTimeExpired = false;
+  let wrSubmitting = false;
+
+  function setEditorLocked(locked) {
+    $('wrAns').readOnly = locked;
+    $('wrAns').disabled = locked;
+    $('wrGo').disabled = locked;
+  }
+
+  function showWorkView() {
+    $('wrWork').hidden = false;
+    $('wrResultView').hidden = true;
+    $('wrResultView').innerHTML = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function showResultView(html) {
+    $('wrWork').hidden = true;
+    $('wrResultView').hidden = false;
+    $('wrResultView').innerHTML = html;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function clearWrImage() {
+    wrImageBase64 = '';
+    wrImageMimeType = '';
+    wrImageDataUrl = '';
+    $('wrImg').value = '';
+    $('wrImgPreview').hidden = true;
+    $('wrImgPreview').removeAttribute('src');
+    $('wrImgClear').hidden = true;
+  }
+
+  function wrWc() {
+    const n = $('wrAns').value.trim().split(/\s+/).filter(Boolean).length;
+    const minW = $('wrPart').value === 'Task 1' ? 150 : 250;
+    const suffix = wrTimeExpired ? ' · Waktu habis (editor terkunci)' : '';
+    $('wrWc').textContent = `${n} kata · Target min. ${minW} kata${suffix}`;
+  }
+
+  function wrStopT() {
+    clearInterval(wrTmr);
+    wrTmr = null;
+  }
+
+  function wrStartT(sec) {
+    wrStopT();
+    wrTimeExpired = false;
+    setEditorLocked(false);
+    wrT0 = Date.now();
+    $('wrTm').textContent = fmt(sec);
+    $('wrTm').className = 'big';
+
+    wrTmr = setInterval(() => {
+      const rem = sec - Math.floor((Date.now() - wrT0) / 1000);
+      $('wrTm').textContent = fmt(rem);
+      $('wrTm').className = 'big' + (rem <= 30 ? ' low' : rem <= 120 ? ' warn' : '');
+
+      if (rem <= 0) {
+        wrStopT();
+        wrTimeExpired = true;
+        $('wrTm').textContent = '00:00';
+        setEditorLocked(true);
+        wrWc();
+        if (!$('wrSection').hidden && !wrSubmitting) {
+          submitWriting({ autoSubmitted: true });
+        }
+      }
+    }, 500);
+  }
+
+  function resetForNewAttempt() {
+    wrTimeExpired = false;
+    wrSubmitting = false;
+    setEditorLocked(false);
+    $('wrAns').value = '';
+    wrWc();
+    showWorkView();
+    wrStartT(WR_LIMIT[$('wrPart').value]);
+  }
+
+  function wrPickLocal(note) {
+    const Q = getLocalBank();
+    const part = $('wrPart').value;
+    const arr = (Q.writing || {})[part] || [];
+    wrCur = arr[Math.floor(Math.random() * arr.length)] || '';
+    wrCurTopic = 'Bank soal lokal';
+    wrVisual = null;
+    wrSourceLabel = '';
+    wrGroundingSources = [];
+    $('wrQ').textContent = wrCur;
+    $('wrVisual').hidden = true;
+    $('wrVisual').innerHTML = '';
+    $('wrUploadBox').hidden = part !== 'Task 1';
+    $('wrMeta').textContent = note || 'Sumber: Bank soal lokal';
+    clearWrImage();
+    resetForNewAttempt();
+  }
+
+  async function wrPickAI() {
+    const part = $('wrPart').value;
+    const topic = $('wrTopic').value;
+    $('wrUploadBox').hidden = part !== 'Task 1';
+    $('wrGen').disabled = true;
+    $('wrRnd').disabled = true;
+    $('wrMeta').textContent = 'Examiner sedang menyiapkan soal & data visual...';
+    $('wrQ').textContent = '';
+    $('wrVisual').hidden = true;
+    $('wrVisual').innerHTML = '';
+
+    try {
+      const j = await api.generateQuestion({ type: 'writing', part, topic, avoidQuestion: wrCur });
+      wrCur = j.question;
+      wrCurTopic = j.topic || topic;
+      wrVisual = j.visual || null;
+      wrSourceLabel = j.sourceLabel || '';
+      wrGroundingSources = j.groundingSources || [];
+      $('wrQ').textContent = wrCur;
+
+      const visHtml = renderTask1Visual(wrVisual, wrSourceLabel, wrGroundingSources);
+      if (visHtml) {
+        $('wrVisual').innerHTML = visHtml;
+        $('wrVisual').hidden = false;
+      }
+
+      $('wrMeta').textContent = `Topik: ${wrCurTopic} · Soal AI (${j.model || j.provider || 'AI'})${
+        wrGroundingSources.length ? ' · Data Terverifikasi' : ''
+      }`;
+      clearWrImage();
+      resetForNewAttempt();
+    } catch (e) {
+      wrPickLocal(`Fallback bank soal lokal (${e.message})`);
+    } finally {
+      $('wrGen').disabled = false;
+      $('wrRnd').disabled = false;
+    }
+  }
+
+  function bindResultActions({ allowBackToEdit = false, autoSubmitted = false } = {}) {
+    if ($('wrRetrySame')) $('wrRetrySame').onclick = () => resetForNewAttempt();
+    if ($('wrNewTask')) $('wrNewTask').onclick = () => wrPickAI();
+    if ($('wrPrint')) $('wrPrint').onclick = () => window.print();
+    if ($('wrRetrySubmit')) $('wrRetrySubmit').onclick = () => submitWriting({ autoSubmitted });
+    if ($('wrBackEdit') && allowBackToEdit) {
+      $('wrBackEdit').onclick = () => {
+        setEditorLocked(false);
+        showWorkView();
+      };
+    }
+  }
+
+  async function submitWriting({ autoSubmitted = false } = {}) {
+    if (wrSubmitting) return;
+    const r = $('wrAns').value.trim();
+    const wordCount = r.split(/\s+/).filter(Boolean).length;
+
+    if (wordCount < 5) {
+      if (autoSubmitted) {
+        showResultView(`
+          <div class="row-between no-print" style="margin-bottom:10px">
+            <span class="pill">Waktu Habis</span>
+            <div class="row">
+              <button class="p" id="wrRetrySame" type="button">Ulangi Soal yang Sama</button>
+              <button id="wrNewTask" type="button">Buat Soal Baru</button>
+            </div>
+          </div>
+          <div class="card del">Waktu pengerjaan sudah habis (${$('wrPart').value}), editor dikunci, dan jawaban masih kosong / kurang dari 5 kata sehingga tidak dinilai.</div>
+        `);
+        bindResultActions({ allowBackToEdit: false, autoSubmitted: true });
+        return;
+      }
+      alert('Jawaban terlalu pendek (minimal 5 kata).');
+      return;
+    }
+
+    wrSubmitting = true;
+    wrStopT();
+    setEditorLocked(true);
+
+    showResultView(
+      `<div class="card">${
+        autoSubmitted
+          ? 'Waktu habis! Jawaban terkunci dan dikirim otomatis — Examiner sedang menilai esai Anda...'
+          : 'Examiner sedang menilai esai Anda...'
+      }</div>`
+    );
+
+    try {
+      const hasUploadedImg = Boolean(wrImageBase64);
+      const j = await api.reviewSingle({
+        type: 'writing',
+        part: $('wrPart').value,
+        topic: wrCurTopic,
+        question: wrCur,
+        response: r,
+        visual: hasUploadedImg ? undefined : wrVisual || undefined,
+        sourceLabel: hasUploadedImg ? 'Gambar Soal Kandidat' : wrSourceLabel || undefined,
+        groundingSources: !hasUploadedImg && wrGroundingSources?.length ? wrGroundingSources : undefined,
+        imageBase64: wrImageBase64 || undefined,
+        imageMimeType: wrImageMimeType || undefined,
+      });
+
+      const autoBadge = autoSubmitted ? '<span class="pill">Dikirim otomatis (waktu habis)</span>' : '';
+      const toolbar = `<div class="row-between no-print" style="margin-bottom:10px">
+        <div class="row">
+          <button class="p" id="wrRetrySame" type="button">Ulangi Soal yang Sama</button>
+          <button id="wrNewTask" type="button">Buat Soal Baru</button>
+          ${autoBadge}
+        </div>
+        <button class="p" id="wrPrint" type="button">Print / Simpan PDF</button>
+      </div>`;
+
+      const reportHtml = renderReviewCard(j, `${$('wrPart').value} · ${wrCurTopic}`, {
+        modeLabel: 'IELTS Writing Assessment',
+        questionText: wrCur,
+        candidateText: r,
+        visual: wrImageDataUrl ? null : wrVisual,
+        sourceLabel: hasUploadedImg ? 'Gambar Soal Kandidat' : wrSourceLabel,
+        groundingSources: hasUploadedImg ? [] : wrGroundingSources,
+        imageUrl: wrImageDataUrl || undefined,
+      });
+
+      showResultView(toolbar + reportHtml);
+      bindResultActions({ allowBackToEdit: false, autoSubmitted });
+    } catch (e) {
+      const canEditBack = !wrTimeExpired;
+      showResultView(`
+        <div class="row-between no-print" style="margin-bottom:10px">
+          <div class="row">
+            <button class="p" id="wrRetrySubmit" type="button">Coba Nilai Ulang</button>
+            ${canEditBack ? '<button id="wrBackEdit" type="button">← Kembali ke Editor</button>' : ''}
+            <button id="wrRetrySame" type="button">Ulangi Soal yang Sama</button>
+            <button id="wrNewTask" type="button">Buat Soal Baru</button>
+          </div>
+        </div>
+        <div class="card del">Error menilai esai: ${esc(e.message)}</div>
+      `);
+      bindResultActions({ allowBackToEdit: canEditBack, autoSubmitted });
+    } finally {
+      wrSubmitting = false;
+    }
+  }
+
+  $('wrImgBtn').onclick = () => $('wrImg').click();
+  $('wrImgClear').onclick = () => {
+    clearWrImage();
+    wrPickAI();
+  };
+  $('wrImg').onchange = () => {
+    const file = $('wrImg').files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = String(reader.result || '');
+      wrImageDataUrl = dataUrl;
+      wrImageBase64 = dataUrl.split(',')[1] || '';
+      wrImageMimeType = file.type || 'image/png';
+      $('wrImgPreview').src = dataUrl;
+      $('wrImgPreview').hidden = false;
+      $('wrImgClear').hidden = false;
+
+      wrVisual = null;
+      wrSourceLabel = 'Gambar Soal Kandidat';
+      wrGroundingSources = [];
+      $('wrVisual').hidden = true;
+      $('wrVisual').innerHTML = '';
+
+      const part = $('wrPart').value;
+      $('wrMeta').textContent = 'Examiner sedang membaca gambar Anda & menyusun teks soal...';
+      $('wrQ').textContent = '';
+
+      try {
+        const res = await api.generateQuestionFromImage({
+          imageBase64: wrImageBase64,
+          imageMimeType: wrImageMimeType,
+          part,
+        });
+        wrCur = res.question;
+        wrCurTopic = res.topic || 'Gambar Pilihan Kandidat';
+        $('wrQ').textContent = wrCur;
+        $('wrMeta').textContent = `Topik: ${wrCurTopic} · Soal disesuaikan dari gambar Anda`;
+      } catch (e) {
+        wrCur =
+          'The visual information below presents data for IELTS Academic Writing Task 1.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.';
+        wrCurTopic = 'Gambar Pilihan Kandidat';
+        $('wrQ').textContent = wrCur;
+        $('wrMeta').textContent = `Soal standar gambar (${e.message})`;
+      }
+      resetForNewAttempt();
+    };
+    reader.readAsDataURL(file);
+  };
+
+  $('wrAns').oninput = wrWc;
+  $('wrGen').onclick = wrPickAI;
+  $('wrRnd').onclick = () => wrPickLocal();
+  $('wrPart').onchange = wrPickAI;
+  $('wrTopic').onchange = wrPickAI;
+  $('wrGo').onclick = () => submitWriting({ autoSubmitted: false });
+
+  function loadFromHistory(item) {
+    const part = WR_LIMIT[item.part] ? item.part : 'Task 1';
+    $('wrPart').value = part;
+    wrCur = item.question || '';
+    wrCurTopic = item.topic || 'Riwayat';
+    wrVisual = item.visual || null;
+    wrSourceLabel = item.sourceLabel || '';
+    wrGroundingSources = item.groundingSources || [];
+
+    $('wrQ').textContent = wrCur;
+    $('wrUploadBox').hidden = part !== 'Task 1';
+    const visHtml = renderTask1Visual(wrVisual, wrSourceLabel, wrGroundingSources);
+    if (visHtml) {
+      $('wrVisual').innerHTML = visHtml;
+      $('wrVisual').hidden = false;
+    } else {
+      $('wrVisual').innerHTML = '';
+      $('wrVisual').hidden = true;
+    }
+
+    $('wrMeta').textContent = `Topik: ${wrCurTopic} · Retest dari Riwayat`;
+    clearWrImage();
+    resetForNewAttempt();
+  }
+
+  return {
+    ensureLoaded: () => {
+      if (!wrCur) wrPickAI();
+      else if (wrTimeExpired && !$('wrWork').hidden && !wrSubmitting) submitWriting({ autoSubmitted: true });
+    },
+    hasQuestion: () => Boolean(wrCur),
+    loadFromHistory,
+  };
+}
