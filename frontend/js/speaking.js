@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, speakExaminer, stopSpeech } from './audio.js';
 import { renderReviewCard, renderOverallReport } from './report.js';
 import { setSelectIfValid } from './router.js';
+import { createPracticeController } from './practice.js';
 
 export const PART_CFG = {
   'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
@@ -12,7 +13,15 @@ export const PART_CFG = {
 
 const MIN_NEXT_Q_SEC = 15;
 
-export function createSpeakingModule(getLocalBank, onRouteChange = () => {}) {
+export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, getTopicsList = () => []) {
+  let spMode = 'sim';
+  const practice = createPracticeController({
+    type: 'speaking',
+    container: $('spPractice'),
+    getTopics: getTopicsList,
+    getLocalBank,
+    onSyncRoute: () => syncRoute(),
+  });
   const sp = {
     active: false,
     partsOrder: [],
@@ -391,7 +400,8 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}) {
     const items = sp.answers[partName] || [];
     const coveredTopics = [...new Set(items.map((i) => i.topic).filter(Boolean))];
     const topic = coveredTopics.length ? coveredTopics.join(', ') : sp.pack.parts[partName]?.topic || '';
-    const result = await api.reviewSpeakingPart({ part: partName, topic, items });
+    const targetBand = $('spTargetBand')?.value || undefined;
+    const result = await api.reviewSpeakingPart({ part: partName, topic, items, targetBand });
     return { part: partName, topic, hasAudio: items.some((i) => Boolean(i.audioBase64)), result };
   }
 
@@ -637,8 +647,42 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}) {
   $('spEndPart').onclick = () => advanceStep(true);
   $('spCancel').onclick = () => exitToSetup();
 
+  function setMode(nextMode, { updateRoute = true } = {}) {
+    spMode = nextMode === 'practice' ? 'practice' : 'sim';
+    $('spModeSim').className = spMode === 'sim' ? 'on' : '';
+    $('spModePractice').className = spMode === 'practice' ? 'on' : '';
+    if (spMode === 'practice') {
+      if (sp.active) exitToSetup();
+      $('spSetup').hidden = true;
+      $('spTest').hidden = true;
+      $('spOut').hidden = true;
+      $('spPractice').hidden = false;
+      practice.render();
+    } else {
+      $('spPractice').hidden = true;
+      $('spOut').hidden = false;
+      if (!sp.active) {
+        $('spSetup').hidden = false;
+        $('spTest').hidden = true;
+      }
+    }
+    if (updateRoute) syncRoute();
+  }
+
   function getRouteParams() {
+    if (spMode === 'practice') {
+      const cfg = practice.getConfig();
+      return {
+        mode: 'practice',
+        band: cfg.targetBand || '',
+        scope: cfg.part || 'Part 1',
+        evalMode: $('spEvalMode').value || 'end',
+        topic: cfg.topic || 'random',
+      };
+    }
     return {
+      mode: 'sim',
+      band: $('spTargetBand')?.value || '',
       scope: $('spScope').value || 'full',
       evalMode: $('spEvalMode').value || 'end',
       topic: $('spTopic').value || 'random',
@@ -649,17 +693,27 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}) {
     setSelectIfValid($('spScope'), params.scope || 'full');
     setSelectIfValid($('spEvalMode'), params.evalMode || 'end');
     setSelectIfValid($('spTopic'), params.topic || 'random');
+    setSelectIfValid($('spTargetBand'), params.band || '');
+    if (params.mode === 'practice') {
+      const part = ['Part 1', 'Part 2', 'Part 3'].includes(params.scope) ? params.scope : 'Part 1';
+      practice.setConfig({ part, topic: params.topic || 'random', targetBand: params.band || '' });
+    }
+    setMode(params.mode || 'sim', { updateRoute: false });
   }
 
   function syncRoute() {
     onRouteChange({ tab: 'speaking', params: getRouteParams() }, { replace: true });
   }
 
+  $('spModeSim').onclick = () => setMode('sim');
+  $('spModePractice').onclick = () => setMode('practice');
   $('spScope').onchange = syncRoute;
   $('spEvalMode').onchange = syncRoute;
   $('spTopic').onchange = syncRoute;
+  $('spTargetBand').onchange = syncRoute;
 
   async function startFromHistory(pack, partsOrder) {
+    setMode('sim', { updateRoute: false });
     sp.pack = pack;
     sp.partsOrder = partsOrder;
     sp.evalMode = $('spEvalMode').value || 'end';

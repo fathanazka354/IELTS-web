@@ -22,9 +22,17 @@
 
     <!-- SPEAKING SECTION -->
     <section id="spSection">
+      <div class="mode-bar no-print">
+        <div class="nav-tabs" role="tablist" aria-label="Mode Speaking">
+          <button id="spModeSim" class="on" type="button">Simulasi Ujian</button>
+          <button id="spModePractice" type="button">Latihan Terpandu</button>
+        </div>
+        <span class="m">Pilih <b>Latihan Terpandu</b> untuk brainstorming, kerangka &amp; rumus bertahap.</span>
+      </div>
+      <div id="spPractice" hidden></div>
       <div id="spSetup" class="card">
         <h2 class="card-title">Pengaturan Tes Speaking</h2>
-        <p class="m" style="margin:0 0 10px">Sesuaikan format simulasi, topik, dan cara penilaian sebelum memulai sesi.</p>
+        <p class="m" style="margin:0 0 10px">Sesuaikan format simulasi, topik, target band, dan cara penilaian sebelum memulai sesi.</p>
         <div class="form-grid">
           <div class="opt">
             <label for="spScope">Cakupan Tes</label>
@@ -42,9 +50,21 @@
               <option value="per_part">Nilai per Part (Feedback Tiap Selesai Part)</option>
             </select>
           </div>
-          <div class="opt full">
+          <div class="opt">
             <label for="spTopic">Topik Soal</label>
             <select id="spTopic"><option value="random">Topik: Acak (seperti ujian asli)</option></select>
+          </div>
+          <div class="opt">
+            <label for="spTargetBand">Target Band (Opsional)</label>
+            <select id="spTargetBand">
+              <option value="">Standar Umum (Tanpa Target Khusus)</option>
+              <option value="6.0">Target Band 6.0</option>
+              <option value="6.5">Target Band 6.5</option>
+              <option value="7.0">Target Band 7.0</option>
+              <option value="7.5">Target Band 7.5 (Ketat)</option>
+              <option value="8.0">Target Band 8.0 (Sangat Ketat)</option>
+              <option value="8.5">Target Band 8.5 (Sangat Ketat)</option>
+            </select>
           </div>
         </div>
         <div class="prefs">
@@ -98,12 +118,29 @@
 
     <!-- WRITING SECTION -->
     <section id="wrSection" hidden>
+      <div class="mode-bar no-print">
+        <div class="nav-tabs" role="tablist" aria-label="Mode Writing">
+          <button id="wrModeSim" class="on" type="button">Simulasi Ujian</button>
+          <button id="wrModePractice" type="button">Latihan Terpandu</button>
+        </div>
+        <span class="m">Pilih <b>Latihan Terpandu</b> untuk brainstorming, kerangka, rumus &amp; bangun paragraf bertahap.</span>
+      </div>
+      <div id="wrPractice" hidden></div>
       <div id="wrWork">
         <div class="card">
           <div class="row-between">
             <div class="row">
               <select id="wrPart"><option>Task 1</option><option>Task 2</option></select>
               <select id="wrTopic"><option value="random">Topik: Acak</option></select>
+              <select id="wrTargetBand" title="Target Band Opsional">
+                <option value="">Target: Standar</option>
+                <option value="6.0">Target 6.0</option>
+                <option value="6.5">Target 6.5</option>
+                <option value="7.0">Target 7.0</option>
+                <option value="7.5">Target 7.5</option>
+                <option value="8.0">Target 8.0</option>
+                <option value="8.5">Target 8.5</option>
+              </select>
               <button id="wrGen" class="p" type="button">Soal AI Baru</button>
               <button id="wrRnd" type="button">Soal Lokal</button>
             </div>

@@ -2,9 +2,73 @@ import { esc, formatReportDate } from './utils.js';
 import { playBtnHtml } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 
+export function renderFormulasTable(formulas = [], heading = 'Rumus Bahasa &amp; Kombinasi Kata') {
+  const rows = (formulas || [])
+    .filter((f) => f && (f.pattern || f.rule))
+    .map(
+      (f) => `<tr>
+        <td><b>${esc(f.pattern || '-')}</b>${f.avoid ? `<div class="m" style="margin-top:4px"><span class="del">Hindari:</span> ${esc(f.avoid)}</div>` : ''}</td>
+        <td>${esc(f.rule || '-')}</td>
+        <td>${esc(f.example || '-')} ${f.example ? playBtnHtml(f.example, '🔊', 0.9) : ''}</td>
+      </tr>`
+    )
+    .join('');
+  if (!rows) return '';
+  return `<div class="rpt-sec"><h3>${heading}</h3><table class="rpt-tbl"><thead><tr><th>Rumus / Pola</th><th>Aturan Pemakaian</th><th>Contoh Kalimat</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+export function renderMemorizationBox(advice) {
+  if (!advice || typeof advice !== 'object') return '';
+  const items = Array.isArray(advice.what_to_remember) ? advice.what_to_remember.filter(Boolean) : [];
+  return `<div class="rpt-sec">
+    <h3>Panduan Menghafal vs Pemahaman</h3>
+    <div class="coach-box">
+      ${advice.should_memorize ? `<div><b>Perlu Dihafal atau Tidak?</b> ${esc(advice.should_memorize)}</div>` : ''}
+      ${advice.what_not_to_memorize ? `<div style="margin-top:6px"><b class="del">Jangan Dihafal Kata-per-Kata:</b> ${esc(advice.what_not_to_memorize)}</div>` : ''}
+      ${items.length ? `<div style="margin-top:6px"><b class="ok">Yang Sebaiknya Diingat/Dilatih:</b><ul class="rpt-list">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${advice.practice_routine ? `<div style="margin-top:6px"><b>Cara Latihan Lanjut:</b> ${esc(advice.practice_routine)}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+export function renderReadingRecommendations(recs = [], groundingSources = []) {
+  const validUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '');
+  const cards = (recs || [])
+    .filter((r) => r && (r.article_title || r.site_name))
+    .map((r) => {
+      const safeUrl = validUrl(r.url);
+      const vocab = Array.isArray(r.key_vocab) && r.key_vocab.length
+        ? `<div class="row" style="gap:6px;margin-top:6px">${r.key_vocab.map((v) => `<span class="pill">${esc(v)}</span>`).join('')}</div>`
+        : '';
+      return `<div class="rpt-qa">
+        <div class="rpt-qa-q">${esc(r.site_name || 'Sumber Akademik')}${r.article_title ? ` — ${esc(r.article_title)}` : ''}</div>
+        ${r.why_it_helps ? `<p class="rpt-qa-txt">${esc(r.why_it_helps)}</p>` : ''}
+        ${safeUrl ? `<div class="m" style="margin-top:4px"><a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="ext-link">Buka Sumber / Bacaan ↗</a></div>` : ''}
+        ${vocab}
+      </div>`;
+    })
+    .join('');
+
+  const extraGrounding = (groundingSources || [])
+    .filter((g) => validUrl(g?.uri))
+    .map((g) => `<a href="${esc(g.uri)}" target="_blank" rel="noopener noreferrer">${esc(g.title || g.uri)}</a>`)
+    .join(' · ');
+
+  if (!cards && !extraGrounding) return '';
+  return `<div class="rpt-sec">
+    <h3>Rekomendasi Bacaan Website &amp; Artikel Akademik</h3>
+    ${cards}
+    ${extraGrounding ? `<div class="chart-src"><span>Referensi Web Terkait:</span> ${extraGrounding}</div>` : ''}
+  </div>`;
+}
+
 export function renderReportBody(j, opts = {}) {
   const listHtml = (arr) =>
     arr && arr.length ? `<ul class="rpt-list">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="m">-</p>';
+
+  const verdictHtml = j.target_band_verdict
+    ? `<div class="rpt-sec"><div class="coach-box"><b>Evaluasi Target Band:</b> ${esc(j.target_band_verdict)}</div></div>`
+    : '';
 
   const summaryHtml = j.examiner_summary
     ? `<div class="rpt-sec"><h3>Examiner Coaching Summary</h3><div class="coach-box">${esc(j.examiner_summary)}</div></div>`
@@ -106,6 +170,10 @@ export function renderReportBody(j, opts = {}) {
     ? `<div class="rpt-sec"><h3>Academic Collocations &amp; Register Upgrades</h3><table class="rpt-tbl"><thead><tr><th>Instead Of</th><th>Natural Band 7.5+ Collocation</th><th>Tutor Note</th></tr></thead><tbody>${collRows}</tbody></table></div>`
     : '';
 
+  const formulasTbl = renderFormulasTable(j.grammar_formulas);
+  const memHtml = renderMemorizationBox(j.memorization_advice);
+  const readHtml = renderReadingRecommendations(j.reading_recommendations, j._groundingSources);
+
   const drillRows = (j.pronunciation_drill || [])
     .map(
       (p) =>
@@ -127,7 +195,23 @@ export function renderReportBody(j, opts = {}) {
     ? `<div class="rpt-sec"><h3>Action Plan</h3>${listHtml(j.next_steps)}</div>`
     : '';
 
-  return summaryHtml + criteriaTbl + itemsHtml + paraHtml + pronHtml + drillTbl + swHtml + corrTbl + collTbl + upgHtml + nextHtml;
+  return (
+    verdictHtml +
+    summaryHtml +
+    criteriaTbl +
+    itemsHtml +
+    paraHtml +
+    pronHtml +
+    drillTbl +
+    swHtml +
+    corrTbl +
+    collTbl +
+    formulasTbl +
+    upgHtml +
+    memHtml +
+    readHtml +
+    nextHtml
+  );
 }
 
 export function renderReviewCard(j, title, opts = {}) {

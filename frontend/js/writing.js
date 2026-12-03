@@ -3,10 +3,19 @@ import { api } from './api.js';
 import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
+import { createPracticeController } from './practice.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
-export function createWritingModule(getLocalBank, onRouteChange = () => {}) {
+export function createWritingModule(getLocalBank, onRouteChange = () => {}, getTopicsList = () => []) {
+  let wrMode = 'sim';
+  const practice = createPracticeController({
+    type: 'writing',
+    container: $('wrPractice'),
+    getTopics: getTopicsList,
+    getLocalBank,
+    onSyncRoute: () => syncRoute(),
+  });
   let wrCur = '';
   let wrCurTopic = '';
   let wrVisual = null;
@@ -206,12 +215,14 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}) {
 
     try {
       const hasUploadedImg = Boolean(wrImageBase64);
+      const targetBand = $('wrTargetBand')?.value || undefined;
       const j = await api.reviewSingle({
         type: 'writing',
         part: $('wrPart').value,
         topic: wrCurTopic,
         question: wrCur,
         response: r,
+        targetBand,
         visual: hasUploadedImg ? undefined : wrVisual || undefined,
         sourceLabel: hasUploadedImg ? 'Gambar Soal Kandidat' : wrSourceLabel || undefined,
         groundingSources: !hasUploadedImg && wrGroundingSources?.length ? wrGroundingSources : undefined,
@@ -310,8 +321,37 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}) {
     reader.readAsDataURL(file);
   };
 
+  function setMode(nextMode, { updateRoute = true } = {}) {
+    wrMode = nextMode === 'practice' ? 'practice' : 'sim';
+    $('wrModeSim').className = wrMode === 'sim' ? 'on' : '';
+    $('wrModePractice').className = wrMode === 'practice' ? 'on' : '';
+    if (wrMode === 'practice') {
+      wrStopT();
+      $('wrWork').hidden = true;
+      $('wrResultView').hidden = true;
+      $('wrPractice').hidden = false;
+      practice.render();
+    } else {
+      $('wrPractice').hidden = true;
+      if ($('wrResultView').innerHTML.trim()) $('wrResultView').hidden = false;
+      else $('wrWork').hidden = false;
+    }
+    if (updateRoute) syncRoute();
+  }
+
   function getRouteParams() {
+    if (wrMode === 'practice') {
+      const cfg = practice.getConfig();
+      return {
+        mode: 'practice',
+        band: cfg.targetBand || '',
+        part: cfg.part || 'Task 1',
+        topic: cfg.topic || 'random',
+      };
+    }
     return {
+      mode: 'sim',
+      band: $('wrTargetBand')?.value || '',
       part: $('wrPart').value || 'Task 1',
       topic: $('wrTopic').value || 'random',
     };
@@ -322,7 +362,13 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}) {
     const prevTopic = $('wrTopic').value;
     setSelectIfValid($('wrPart'), params.part || 'Task 1');
     setSelectIfValid($('wrTopic'), params.topic || 'random');
-    if (reloadIfChanged && wrCur && (prevPart !== $('wrPart').value || prevTopic !== $('wrTopic').value)) {
+    setSelectIfValid($('wrTargetBand'), params.band || '');
+    if (params.mode === 'practice') {
+      const part = ['Task 1', 'Task 2'].includes(params.part) ? params.part : 'Task 1';
+      practice.setConfig({ part, topic: params.topic || 'random', targetBand: params.band || '' });
+    }
+    setMode(params.mode || 'sim', { updateRoute: false });
+    if (wrMode === 'sim' && reloadIfChanged && wrCur && (prevPart !== $('wrPart').value || prevTopic !== $('wrTopic').value)) {
       wrPickAI();
     }
   }
@@ -331,6 +377,11 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}) {
     onRouteChange({ tab: 'writing', params: getRouteParams() }, { replace: true });
   }
 
+  $('wrModeSim').onclick = () => {
+    setMode('sim');
+    if (!wrCur) wrPickAI();
+  };
+  $('wrModePractice').onclick = () => setMode('practice');
   $('wrAns').oninput = wrWc;
   $('wrGen').onclick = wrPickAI;
   $('wrRnd').onclick = () => wrPickLocal();
@@ -342,10 +393,13 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}) {
     syncRoute();
     wrPickAI();
   };
+  $('wrTargetBand').onchange = syncRoute;
   $('wrGo').onclick = () => submitWriting({ autoSubmitted: false });
 
   function loadFromHistory(item) {
-    const part = WR_LIMIT[item.part] ? item.part : 'Task 1';
+    setMode('sim', { updateRoute: false });
+    const cleanPart = String(item.part || '').replace(/\s*\(Latihan\)\s*$/i, '').trim();
+    const part = WR_LIMIT[cleanPart] ? cleanPart : 'Task 1';
     $('wrPart').value = part;
     wrCur = item.question || '';
     wrCurTopic = item.topic || 'Riwayat';
@@ -371,6 +425,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}) {
 
   return {
     ensureLoaded: () => {
+      if (wrMode !== 'sim') return;
       if (!wrCur) wrPickAI();
       else if (wrTimeExpired && !$('wrWork').hidden && !wrSubmitting) submitWriting({ autoSubmitted: true });
     },

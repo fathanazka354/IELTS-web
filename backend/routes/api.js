@@ -4,6 +4,7 @@ const { readQuestionsRaw, readHistory, deleteHistoryById } = require('../storage
 const { createApiError } = require('../services/aiClient');
 const { generateQuestion, generateSpeakingSession, generateQuestionFromImage } = require('../services/questionService');
 const { reviewSingle, reviewSpeakingPart, summarizeFullSpeaking } = require('../services/reviewService');
+const { analyzeBrainstorm, checkPracticeSections, finalizePractice } = require('../services/practiceService');
 
 function sendJson(res, status, body) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
@@ -59,6 +60,18 @@ async function handleApiRequest(req, res, pathname) {
   if (pathname === '/api/review/overall' && req.method === 'POST') {
     const payload = await readJsonBody(req);
     return sendJson(res, 200, summarizeFullSpeaking(payload.partReports || []));
+  }
+  if (pathname === '/api/practice/brainstorm' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await analyzeBrainstorm(payload));
+  }
+  if (pathname === '/api/practice/check' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await checkPracticeSections(payload));
+  }
+  if (pathname === '/api/practice/finalize' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await finalizePractice(payload));
   }
   if (pathname === '/api/history' && req.method === 'GET') {
     return sendJson(res, 200, readHistory());

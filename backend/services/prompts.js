@@ -1,8 +1,15 @@
 const { config } = require('../config/env');
 const { CRITERIA, TASK1_CHART_TYPES } = require('../constants/ielts');
 
-function buildWritingReviewPrompt({ part, question, response, words, visual, hasImage }) {
+function buildTargetBandRule(targetBand) {
+  if (!targetBand) return '';
+  return `\nTARGET BAND BENCHMARK: The candidate is aiming for Band ${targetBand}. Evaluate STRICTLY against official Band ${targetBand} descriptors (do not overlook subtle flaws). Clearly state in "examiner_summary" whether the current performance meets Band ${targetBand} and specify the exact micro-level gaps holding it back from Band ${targetBand}+.`;
+}
+
+function buildWritingReviewPrompt({ part, question, response, words, visual, hasImage, targetBand }) {
   const minWords = part === 'Task 1' ? 150 : 250;
+  const targetRule = buildTargetBandRule(targetBand);
+  const effectiveUpgradeBand = targetBand || config.targetUpgradeBand;
   const taskSpecificRule =
     part === 'Task 1'
       ? 'Check whether there is a clear Overview summarizing main trends/differences (missing overview caps Task Achievement at Band 5.0-5.5), accurate data comparisons, no personal opinion/speculation, and clear grouping of data.'
@@ -18,7 +25,7 @@ function buildWritingReviewPrompt({ part, question, response, words, visual, has
 Task: Writing ${part}
 Word count: ${words} (minimum target: ${minWords} words; penalise under-length, off-topic, or memorised templates).
 Criteria: ${CRITERIA.writing}.
-Task-specific checks: ${taskSpecificRule}${imageRule}
+Task-specific checks: ${taskSpecificRule}${targetRule}${imageRule}
 
 Question (${part}):
 ${question}${visualBlock}
@@ -27,32 +34,35 @@ Candidate essay:
 """${response}"""
 
 Tutor Coaching Requirements (VERY IMPORTANT — speak like a warm, sharp, human Band 8.5+ IELTS Writing Tutor, NOT a dry robotic checklist):
-1. "examiner_summary": Write 3-4 conversational, human sentences in ${config.feedbackLanguage} addressing the candidate directly ("kamu") — first acknowledge what genuinely works well in their ideas/structure, then clearly explain the 2-3 specific bottlenecks holding their score back from Band 7.5+ and how to fix them.
+1. "examiner_summary": Write 3-4 conversational, human sentences in ${config.feedbackLanguage} addressing the candidate directly ("kamu") — first acknowledge what genuinely works well in their ideas/structure, then clearly explain the 2-3 specific bottlenecks holding their score back${targetBand ? ` from Band ${targetBand}` : ' from Band 7.5+'} and how to fix them.
 2. "criteria": Evaluate all 4 official criteria with concrete, human explanations referencing exact phrases from the candidate's essay.
 3. "paragraph_feedback": Review the essay paragraph by paragraph (e.g., Introduction, Overview / Body 1, Body 2, Conclusion — or flag any missing section such as a missing Overview/Conclusion). For each section:
    - "assessment": human coaching feedback (e.g., "Ide kamu di paragraf ini sudah bagus, tapi masih terlalu pendek/kurang penjelasan sebab-akibat sehingga argumen terasa menggantung...")
    - "suggestion": concrete step-by-step improvement INCLUDING an example sentence/extension in English showing how to develop it.
-4. "corrections": Identify ALL noticeable language flaws across the essay (grammar, collocations, prepositions, register, articles, countable/uncountable nouns, subject-verb agreement, punctuation/comma splices). For each item:
-   - "category": one of "Collocation & Preposition", "Grammar & Syntax", "Vocabulary & Register", "Punctuation & Spelling"
+4. "corrections": Catch ALL micro-level and major language flaws across the essay — do NOT skip small mistakes (articles a/an/the, prepositions, singular/plural, countable/uncountable nouns, subject-verb agreement, tense shifts, collocations, register, comma splices/punctuation). For each item:
+   - "category": one of "Collocation & Preposition", "Grammar & Syntax", "Article & Determiner", "Vocabulary & Register", "Punctuation & Spelling"
    - "original": exact phrase/clause from the essay
    - "better": natural Band 7.5-8.5 correction
-   - "why": detailed, human tutor explanation in ${config.feedbackLanguage} (e.g., "Kata 'interest' pasangannya 'in' (interested in / interest in), bukan 'on' atau 'with'...", or explain why a phrase sounds informal/unnatural).
+   - "why": detailed, human tutor explanation in ${config.feedbackLanguage} (e.g., "Kata 'interest' pasangannya 'in' (interested in / interest in), bukan 'on' atau 'with'...", or explain why an article/tense/phrase is wrong).
 5. "collocation_tips": Provide 4-6 high-value academic collocation & register upgrades tailored to this essay's vocabulary and topic ("weak_or_informal", "natural_collocation", "usage_note" in ${config.feedbackLanguage}).
-6. "upgraded_version": Rewrite the ENTIRE essay at Band ${config.targetUpgradeBand}+ (Band 8.0 standard) while preserving the candidate's core ideas/stance, demonstrating crisp paragraphing, natural academic collocations, and varied complex grammar.
+6. "grammar_formulas": Provide 4-6 practical English grammar & word-combination formulas ("rumus kata ini bertemu kata ini") directly relevant to this essay and its errors (e.g., "despite + Noun / V-ing (bukan 'despite of')", "contribute to + Noun / V-ing", "account for + [angka/persentase]", "There was a [adj] increase in + [noun]", "suggest + V-ing / that S + V1"). Each item: {"pattern":"formula in English","rule":"clear explanation in ${config.feedbackLanguage} of what word class follows what","example":"natural IELTS sentence using it","avoid":"common wrong pattern to avoid"}.
+7. "upgraded_version": Rewrite the ENTIRE essay at Band ${effectiveUpgradeBand}+ standard while preserving the candidate's core ideas/stance, demonstrating crisp paragraphing, natural academic collocations, and varied complex grammar.
 
 Reply with ONLY valid JSON, no markdown:
-{"examiner_summary":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"paragraph_feedback":[{"section":"","assessment":"","suggestion":""}],"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"upgraded_version":"","next_steps":[""]}
-Write all explanations (examiner_summary, comment, assessment, suggestion, why, usage_note, strengths, weaknesses, next_steps) in ${config.feedbackLanguage}; keep English quotes, corrections, collocations, and upgraded_version in natural academic English. Overall = average of criteria rounded IELTS-style.`;
+{"examiner_summary":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"paragraph_feedback":[{"section":"","assessment":"","suggestion":""}],"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"upgraded_version":"","next_steps":[""]}
+Write all explanations (examiner_summary, comment, assessment, suggestion, why, usage_note, rule, strengths, weaknesses, next_steps) in ${config.feedbackLanguage}; keep English quotes, corrections, collocations, pattern/example/avoid, and upgraded_version in natural academic English. Overall = average of criteria rounded IELTS-style.`;
 }
 
-function buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage }) {
+function buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage, targetBand }) {
   const cleanText = (response || '').trim();
   const words = cleanText ? cleanText.split(/\s+/).length : 0;
 
   if (type === 'writing') {
-    return buildWritingReviewPrompt({ part, question, response: cleanText, words, visual, hasImage });
+    return buildWritingReviewPrompt({ part, question, response: cleanText, words, visual, hasImage, targetBand });
   }
 
+  const targetRule = buildTargetBandRule(targetBand);
+  const effectiveUpgradeBand = targetBand || config.targetUpgradeBand;
   const modeRule = hasAudio
     ? `The candidate's spoken answer is attached as an audio recording.
 1. Listen carefully and write a faithful verbatim transcript of what was ACTUALLY spoken into the "transcript" field (preserve grammar mistakes, pauses/hesitations, fillers like um/uh, self-corrections, and mispronounced words; do NOT silently fix errors in "transcript").${cleanText ? `\nCandidate's optional text note/draft: """${cleanText}"""` : ''}
@@ -65,16 +75,19 @@ function buildReviewPrompt({ type, part, question, response, hasAudio, visual, h
     : `Candidate response:\n"""${cleanText}"""`;
 
   return `You are a strict, experienced IELTS Academic ${type} examiner. Grade using the official public band descriptors, half-band steps (e.g. 6.5), no inflation.
-Criteria: ${CRITERIA[type]}.
+Criteria: ${CRITERIA[type]}.${targetRule}
 ${modeRule}
 Question (${type} ${part}): ${question}
 ${candidateBlock}
+Catch even subtle grammar, preposition, article, tense, and collocation flaws in "corrections", and include 3-5 useful "grammar_formulas" ("rumus kata bertemu kata").
 Reply with ONLY valid JSON, no markdown:
-{"transcript":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"original":"","better":"","why":""}],"upgraded_version":"a Band ${config.targetUpgradeBand} rewrite of the response","next_steps":[""],"pronunciation_note":""}
-Write comments/why/next_steps in ${config.feedbackLanguage}; keep English quotes, transcript, and examples in English. Overall = average of criteria rounded IELTS-style.`;
+{"examiner_summary":"","transcript":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"upgraded_version":"a Band ${effectiveUpgradeBand} rewrite of the response","next_steps":[""],"pronunciation_note":""}
+Write examiner_summary/comments/why/rule/next_steps in ${config.feedbackLanguage}; keep English quotes, transcript, and examples in English. Overall = average of criteria rounded IELTS-style.`;
 }
 
-function buildSpeakingPartReviewPrompt(part, items, hasAnyAudio) {
+function buildSpeakingPartReviewPrompt(part, items, hasAnyAudio, targetBand) {
+  const targetRule = buildTargetBandRule(targetBand);
+  const effectiveUpgradeBand = targetBand || config.targetUpgradeBand;
   const lengthGuide =
     part === 'Part 1'
       ? 'Part 1 answers should ideally be 2-4 natural sentences (~20-40 seconds) with a clear answer + reason/example.'
@@ -87,13 +100,13 @@ function buildSpeakingPartReviewPrompt(part, items, hasAnyAudio) {
 1. For EVERY question listed below, create an entry in "items_feedback" in the exact same order:
    - "question": repeat the exact question asked.
    - "transcript": transcribe verbatim what was ACTUALLY spoken from that audio (preserve grammar mistakes, pauses, fillers like um/uh, and self-corrections; do NOT fix errors in "transcript"). If skipped, write "[Tidak dijawab]".
-   - "what_to_improve": write warm, human, specific tutor coaching in ${config.feedbackLanguage} addressing the candidate directly ("kamu"). Cover: (a) idea quality & answer length (${lengthGuide} — e.g. "Ide kamu bagus tentang ..., tapi jawabannya masih terlalu singkat / kurang contoh konkret..."), (b) concrete example of how to expand the idea + why, and (c) grammar/collocation/vocabulary slips with exact quotes.
-   - "recommended_answer": a natural, high-scoring Band ${config.targetUpgradeBand}+ spoken model answer in English for THIS exact question, improving and expanding the candidate's own idea.
+   - "what_to_improve": write warm, human, specific tutor coaching in ${config.feedbackLanguage} addressing the candidate directly ("kamu"). Cover: (a) idea quality & answer length (${lengthGuide} — e.g. "Ide kamu bagus tentang ..., tapi jawabannya masih terlalu singkat / kurang contoh konkret..."), (b) concrete example of how to expand the idea + why, and (c) micro grammar/article/preposition/collocation/tense slips with exact quotes.
+   - "recommended_answer": a natural, high-scoring Band ${effectiveUpgradeBand}+ spoken model answer in English for THIS exact question, improving and expanding the candidate's own idea.
    - "pronunciation_focus": 2-3 specific English words/phrases from this item that the candidate mispronounced or should practice, each with {"word":"","ipa":"","tip":""} ("tip" in ${config.feedbackLanguage} explaining syllable stress, vowel/consonant sound, and natural rhythm).
 2. Evaluate Pronunciation DIRECTLY from the real audio recordings (phoneme clarity, word/sentence stress, intonation, rhythm, connected speech, and mispronounced words).
 3. In "pronunciation_note", summarize specific real-audio delivery observations (pace, intonation, clarity) in human coaching tone. Do NOT call it a low-confidence text estimate.
 4. In "pronunciation_drill", list 4-6 key English words/phrases across this Part that need pronunciation practice with {"word":"","ipa":"","tip":""}.`
-    : `Responses are text transcripts (no audio). For EVERY question listed below, fill "items_feedback" with "question", "transcript", rich human tutor coaching "what_to_improve" in ${config.feedbackLanguage} (covering idea quality, answer length, grammar/collocations, and concrete expansion examples), natural Band ${config.targetUpgradeBand}+ "recommended_answer" in English, and 2-3 useful "pronunciation_focus" words ({"word":"","ipa":"","tip":""}). Also fill "pronunciation_drill" with 4-6 useful words from the candidate's/model answers. Estimate Pronunciation only from indirect cues and note in "pronunciation_note" that it is a low-confidence estimate.`;
+    : `Responses are text transcripts (no audio). For EVERY question listed below, fill "items_feedback" with "question", "transcript", rich human tutor coaching "what_to_improve" in ${config.feedbackLanguage} (covering idea quality, answer length, micro grammar/article/preposition/collocations, and concrete expansion examples), natural Band ${effectiveUpgradeBand}+ "recommended_answer" in English, and 2-3 useful "pronunciation_focus" words ({"word":"","ipa":"","tip":""}). Also fill "pronunciation_drill" with 4-6 useful words from the candidate's/model answers. Estimate Pronunciation only from indirect cues and note in "pronunciation_note" that it is a low-confidence estimate.`;
 
   const itemSummary = items
     .map((item, idx) => {
@@ -108,14 +121,16 @@ function buildSpeakingPartReviewPrompt(part, items, hasAnyAudio) {
     .join('\n\n');
 
   return `You are BOTH a strict, experienced IELTS Academic Speaking Examiner (grading strictly in 0.5 band steps, no inflation) AND a warm, insightful Band 8.5+ IELTS Speaking Coach.
-Criteria: ${CRITERIA.speaking}.
+Criteria: ${CRITERIA.speaking}.${targetRule}
 ${audioRule}
+
+Also carefully inspect all answers for micro-errors (articles a/an/the, prepositions, singular/plural, verb tense shifts, subject-verb agreement, collocations) in "corrections", and include 4-6 "grammar_formulas" ("rumus kata bertemu kata", e.g., "used to + V1 vs be used to + V-ing/Noun", "spend [time] + V-ing", "prefer A to B / prefer V-ing to V-ing", "tend to + V1", "depend on + Noun/whether").
 
 ${itemSummary}
 
 Reply with ONLY valid JSON, no markdown:
-{"examiner_summary":"","items_feedback":[{"question":"","transcript":"","what_to_improve":"","recommended_answer":"","pronunciation_focus":[{"word":"","ipa":"","tip":""}]}],"pronunciation_drill":[{"word":"","ipa":"","tip":""}],"criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"next_steps":[""],"pronunciation_note":""}
-Write examiner_summary/comments/what_to_improve/tip/why/next_steps in ${config.feedbackLanguage} in natural, encouraging yet honest human tutor style; keep English quotes, transcripts, recommended_answer, and words in natural English. Overall = average of criteria rounded IELTS-style.`;
+{"examiner_summary":"","items_feedback":[{"question":"","transcript":"","what_to_improve":"","recommended_answer":"","pronunciation_focus":[{"word":"","ipa":"","tip":""}]}],"pronunciation_drill":[{"word":"","ipa":"","tip":""}],"criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"next_steps":[""],"pronunciation_note":""}
+Write examiner_summary/comments/what_to_improve/tip/why/usage_note/rule/next_steps in ${config.feedbackLanguage} in natural, encouraging yet honest human tutor style; keep English quotes, transcripts, recommended_answer, collocations, pattern/example/avoid, and words in natural English. Overall = average of criteria rounded IELTS-style.`;
 }
 
 function pickQuestionCount() {

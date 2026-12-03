@@ -243,8 +243,25 @@ audio { width: 100%; margin-top: 10px; height: 38px; }
 .proc-arr { font-weight: 700; color: var(--m); }
 .wr-img-prev { max-width: 100%; max-height: 360px; border-radius: 8px; border: 1px solid var(--b-soft); display: block; margin-top: 8px; }
 
+/* Guided Practice & Mode Switcher */
+.mode-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.pr-stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.pr-step { padding: 8px 10px; font-size: 12.5px; font-weight: 600; border-radius: 8px; background: var(--c); border: 1px solid var(--b-soft); color: var(--m); text-align: center; }
+.pr-step.on { background: var(--p); color: #fff; border-color: var(--p); }
+.pr-step.done { border-color: var(--ok); color: var(--ok); background: var(--c2); }
+.pr-opt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.pr-opt-card { text-align: left; padding: 12px 14px; border-radius: 8px; border: 1.5px solid var(--b); background: var(--c2); display: flex; flex-direction: column; align-items: stretch; }
+.pr-opt-card.on { border-color: var(--p); background: var(--p-soft); }
+.pr-hint { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: var(--c2); border: 1px solid var(--b-soft); font-size: 13px; }
+.pr-hint summary { cursor: pointer; font-weight: 600; color: var(--p); }
+.pr-sec-fb { margin-top: 12px; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--b); background: var(--c2); }
+.pr-sec-fb.ok-box { border-left: 4px solid var(--ok); }
+.pr-sec-fb.rev-box { border-left: 4px solid var(--warn); }
+.ext-link { color: var(--p); font-weight: 600; text-decoration: underline; }
+code { background: var(--c2); padding: 2px 5px; border-radius: 4px; font-size: 13px; }
+
 @media (max-width: 640px) {
-  .form-grid, .timers, .rpt-cols, .hist-stats { grid-template-columns: 1fr; }
+  .form-grid, .timers, .rpt-cols, .hist-stats, .pr-stepper { grid-template-columns: 1fr; }
   .rpt-head { flex-direction: column; }
   .hist-item { flex-direction: column; align-items: flex-start; }
 }

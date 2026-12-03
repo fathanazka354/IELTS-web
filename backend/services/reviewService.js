@@ -9,7 +9,7 @@ function cleanMime(mimeType, fallback = 'audio/webm') {
 }
 
 async function reviewSingle(payload) {
-  const { type, part, question, response, audioBase64, audioMimeType, imageBase64, imageMimeType, visual } = payload;
+  const { type, part, question, response, audioBase64, audioMimeType, imageBase64, imageMimeType, visual, targetBand } = payload;
 
   if (!CRITERIA[type]) {
     throw createApiError(400, `Tipe tes tidak valid: ${type}`);
@@ -20,7 +20,7 @@ async function reviewSingle(payload) {
     throw createApiError(400, 'Rekam audio atau tulis jawaban minimal 5 kata.');
   }
 
-  const promptText = buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage });
+  const promptText = buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage, targetBand });
   let inlineParts;
   if (hasAudio) {
     inlineParts = [{ text: promptText }, { inlineData: { mimeType: cleanMime(audioMimeType), data: audioBase64 } }];
@@ -46,7 +46,7 @@ async function reviewSingle(payload) {
   return result;
 }
 
-async function reviewSpeakingPart({ part, topic, items }) {
+async function reviewSpeakingPart({ part, topic, items, targetBand }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw createApiError(400, 'Daftar pertanyaan/jawaban kosong.');
   }
@@ -56,7 +56,7 @@ async function reviewSpeakingPart({ part, topic, items }) {
   }
 
   const hasAnyAudio = items.some((it) => Boolean(it.audioBase64));
-  const promptText = buildSpeakingPartReviewPrompt(part, items, hasAnyAudio);
+  const promptText = buildSpeakingPartReviewPrompt(part, items, hasAnyAudio, targetBand);
 
   let inlineParts;
   if (hasAnyAudio) {

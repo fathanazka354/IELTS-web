@@ -24,11 +24,16 @@ export function parseRoute(loc = window.location) {
   const rawFilter = (qs.get('filter') || 'all').toLowerCase();
   const filter = VALID_FILTERS.has(rawFilter) ? rawFilter : 'all';
 
+  const rawMode = (qs.get('mode') || 'sim').toLowerCase();
+  const mode = rawMode === 'practice' ? 'practice' : 'sim';
+
   return {
     tab,
     detailId,
     filter,
     params: {
+      mode,
+      band: qs.get('band') || '',
       scope: qs.get('scope') || 'full',
       evalMode: qs.get('eval') || 'end',
       part: qs.get('part') || 'Task 1',
@@ -43,6 +48,8 @@ export function buildRouteUrl({ tab = 'speaking', detailId = null, filter = 'all
 
   if (tab === 'writing') {
     pathname = '/writing';
+    if (params.mode && params.mode !== 'sim') qs.set('mode', params.mode);
+    if (params.band) qs.set('band', params.band);
     if (params.part && params.part !== 'Task 1') qs.set('part', params.part);
     if (params.topic && params.topic !== 'random') qs.set('topic', params.topic);
   } else if (tab === 'history') {
@@ -50,6 +57,8 @@ export function buildRouteUrl({ tab = 'speaking', detailId = null, filter = 'all
     if (filter && filter !== 'all') qs.set('filter', filter);
   } else {
     pathname = '/speaking';
+    if (params.mode && params.mode !== 'sim') qs.set('mode', params.mode);
+    if (params.band) qs.set('band', params.band);
     if (params.scope && params.scope !== 'full') qs.set('scope', params.scope);
     if (params.evalMode && params.evalMode !== 'end') qs.set('eval', params.evalMode);
     if (params.topic && params.topic !== 'random') qs.set('topic', params.topic);

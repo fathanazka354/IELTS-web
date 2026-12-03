@@ -7,9 +7,18 @@ import { createHistoryModule } from './history.js';
 import { navigateRoute, parseRoute } from './router.js';
 
 let localQuestions = {};
+let allTopics = [];
 
-const speaking = createSpeakingModule(() => localQuestions, navigateRoute);
-const writing = createWritingModule(() => localQuestions, navigateRoute);
+const speaking = createSpeakingModule(
+  () => localQuestions,
+  navigateRoute,
+  () => allTopics
+);
+const writing = createWritingModule(
+  () => localQuestions,
+  navigateRoute,
+  () => allTopics
+);
 const history = createHistoryModule(handleRetestFromHistory, navigateRoute);
 
 function showTab(tab, { historyMode = 'push', route = null } = {}) {
@@ -80,7 +89,8 @@ async function handleRetestFromHistory(item) {
       }
     }
   } else {
-    const pName = PART_CFG[item.part] ? item.part : 'Part 1';
+    const cleanPart = String(item.part || '').replace(/\s*\(Latihan\)\s*$/i, '').trim();
+    const pName = PART_CFG[cleanPart] ? cleanPart : 'Part 1';
     const qs = extractQs(item.result, item.question);
     if (qs.length) {
       partsOrder.push(pName);
@@ -109,10 +119,11 @@ async function init() {
 
   const [qData, tData] = await Promise.all([api.getQuestions(), api.getTopics()]);
   localQuestions = qData;
+  allTopics = tData.topics || [];
 
   const topicOpts =
     '<option value="random">Topik: Acak (seperti ujian asli)</option>' +
-    (tData.topics || []).map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    allTopics.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
   $('spTopic').innerHTML = topicOpts;
   $('wrTopic').innerHTML = topicOpts;
 

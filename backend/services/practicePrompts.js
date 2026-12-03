@@ -1,0 +1,177 @@
+const { config } = require('../config/env');
+const { CRITERIA } = require('../constants/ielts');
+
+function getDefaultFrameworkHint(type, part) {
+  if (type === 'writing' && part === 'Task 1') {
+    return 'Use 4 sections: 1) introduction ("Introduction" — paraphrase prompt: chart type, subject, place/categories, time period), 2) overview ("Overview" — summarize 2-3 key overall trends/extremes WITHOUT specific numbers), 3) body1 ("Body Paragraph 1" — group 1 with accurate numbers & comparisons), 4) body2 ("Body Paragraph 2" — group 2 with contrasts/comparisons).';
+  }
+  if (type === 'writing' && part === 'Task 2') {
+    return 'Use 4 sections: 1) introduction ("Introduction" — paraphrase topic + clear thesis/position), 2) body1 ("Body Paragraph 1" — topic sentence + logical cause/effect explanation + concrete example + mini-link), 3) body2 ("Body Paragraph 2" — second argument or balanced counter-argument/rebuttal + example), 4) conclusion ("Conclusion" — restate position & summarize main points with NO new ideas).';
+  }
+  if (type === 'speaking' && part === 'Part 1') {
+    return 'Use 3 sections: 1) direct ("1. Direct Answer" — answer directly and naturally in 1 clear sentence, never just yes/no), 2) reason ("2. Reason / Detail" — explain why or give context in 1-2 sentences), 3) example ("3. Mini Example / Contrast" — add a concrete personal detail, habit, or past-vs-now contrast).';
+  }
+  if (type === 'speaking' && part === 'Part 2') {
+    return 'Use 3 sections: 1) opening ("1. Opening & Context" — introduce the subject, when/where, and initial impression), 2) story ("2. Core Story & Cue Card Bullets" — cover all cue card points vividly with specific details), 3) reflection ("3. Reflection & Explanation (and explain...)" — deep personal meaning, impact, or lesson learned for Band 7.5+).';
+  }
+  return 'Use 3 sections: 1) stance ("1. Analytical View" — broad, society-level direct answer, not just personal), 2) analysis ("2. Reason & Broader Example" — cause-effect analysis + real-world/societal example), 3) nuance ("3. Nuance / Counter-perspective" — acknowledge another side, condition, or long-term implication).';
+}
+
+function buildTargetGuidance(targetBand) {
+  if (!targetBand) {
+    return 'Target level: Above-average Band 7.5+ standard. Coach with strictness, precision, and high academic standards.';
+  }
+  const num = Number(targetBand);
+  const strictness =
+    num >= 7.5
+      ? 'VERY STRICT examiner/tutor standard: reject vague generalizations, repetitive vocab, missing nuances, or tiny grammar/article/preposition errors.'
+      : 'Clear, structured examiner/tutor standard ensuring solid coherence, accuracy, and clear task coverage.';
+  return `Candidate Target Band: Band ${targetBand}. ${strictness}`;
+}
+
+function buildPracticeBrainstormPrompt({ type, part, question, topic, targetBand, brainstorm, visual, hasImage }) {
+  const visualBlock = !hasImage && visual ? `\nChart/Visual data:\n${JSON.stringify(visual)}` : '';
+  const imageRule = hasImage
+    ? '\nCRITICAL: Inspect the attached Task 1 chart/diagram image carefully and base ALL observations, trend suggestions, data groupings, and response options strictly on the attached image.'
+    : '';
+
+  return `You are an elite Band 8.5+ IELTS ${type === 'writing' ? 'Writing' : 'Speaking'} Coach guiding a student step-by-step in PRACTICE MODE.
+Task: ${type} - ${part} | Topic: ${topic || 'General'}
+${buildTargetGuidance(targetBand)}
+Criteria: ${CRITERIA[type]}
+${getDefaultFrameworkHint(type, part)}${imageRule}
+
+Prompt:
+"""${question}"""${visualBlock}
+
+Student's Brainstorming Input:
+"""${(brainstorm || '').trim() || '(Belum ada ide tertulis; bantu siswa memulai dari sudut pandang terbaik)'}"""
+
+IMPORTANT PEDAGOGICAL RULES:
+- DO NOT write a complete finished essay or full ready-made speech yet! Your job right now is to COACH the student on ideas, options, structure, and language formulas so they build their own answer next.
+- Evaluate the student's brainstorming honestly against ${targetBand ? `Band ${targetBand}` : 'Band 7.5+'}.
+- Give rich, concrete, above-average ideas ("elevated_ideas"): point out compelling angles, hidden contrasts/groupings (for Task 1), nuanced arguments/real-world mechanisms (for Task 2 / Speaking Part 3), or vivid sensory details (for Speaking Part 2) that push an answer above average.
+- Give 3 distinct "response_options" the student can choose from (each with a clear strategy/angle, why it scores well, and 2-3 bullet points — NOT full paragraphs).
+- Give "framework": teach what EVERY section must do ("what_to_do"), what traps to avoid ("avoid_mistakes"), 2-3 sentence structure formulas ("sentence_formulas"), and 2-3 useful starter phrases ("starter_phrases").
+- Give "grammar_formulas": 4-6 practical "word X + word Y" grammar/collocation rules tailored to this exact task (e.g., "account for + %", "despite + Noun/V-ing", "contribute to + V-ing", "tend to + V1").
+- Give "key_collocations": 5-7 Band 7.5+ collocations & academic/natural phrases for this topic.
+
+Reply with ONLY valid JSON, no markdown:
+{"brainstorm_feedback":"","elevated_ideas":[""],"response_options":[{"id":"opt1","label":"","angle_summary":"","why_high_band":"","key_points":[""]}],"framework":[{"key":"","title":"","what_to_do":"","avoid_mistakes":"","sentence_formulas":[""],"starter_phrases":[""]}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"key_collocations":[{"collocation":"","meaning_and_usage":"","example":""}]}
+Write all coaching explanations (brainstorm_feedback, elevated_ideas, angle_summary, why_high_band, what_to_do, avoid_mistakes, rule, meaning_and_usage) in ${config.feedbackLanguage}; keep English formulas, starter_phrases, collocations, patterns, and examples in natural English.`;
+}
+
+function buildPracticeCheckPrompt({
+  type,
+  part,
+  question,
+  topic,
+  targetBand,
+  selectedOption,
+  sections = [],
+  targetSectionKey,
+  visual,
+  hasImage,
+  hasAudio,
+}) {
+  const visualBlock = !hasImage && visual ? `\nChart/Visual data:\n${JSON.stringify(visual)}` : '';
+  const imageRule = hasImage
+    ? '\nCRITICAL: Base all Task 1 data accuracy checks strictly on the attached image.'
+    : '';
+  const audioRule = hasAudio
+    ? '\nAudio practice recording(s) are attached for Speaking sections where the student recorded voice. Mention delivery/pronunciation tips if audio is provided.'
+    : '';
+
+  const sectionBlock = sections
+    .map((s) => {
+      const flag = targetSectionKey && s.key === targetSectionKey ? ' [FOCUS SECTION TO CHECK]' : '';
+      return `Section "${s.key}" (${s.title})${flag}:\n"""${(s.draft || '').trim() || '[Empty]'}"""`;
+    })
+    .join('\n\n');
+
+  const focusNote = targetSectionKey
+    ? `Check ONLY the requested focus section "${targetSectionKey}" in detail (while considering surrounding sections for coherence).`
+    : 'Check EVERY non-empty section listed below in detail, and flag any empty/missing section.';
+
+  return `You are a strict Band 8.5+ IELTS ${type === 'writing' ? 'Writing' : 'Speaking'} Coach checking a student's section-by-section draft in PRACTICE MODE.
+Task: ${type} - ${part} | Topic: ${topic || 'General'}
+${buildTargetGuidance(targetBand)}
+${getDefaultFrameworkHint(type, part)}
+Chosen Strategy/Option: ${selectedOption || 'Student custom approach'}${imageRule}${audioRule}
+
+Prompt:
+"""${question}"""${visualBlock}
+
+Student Section Drafts:
+${sectionBlock}
+
+COACHING INSTRUCTIONS:
+- ${focusNote}
+- Be strict according to ${targetBand ? `Band ${targetBand}` : 'Band 7.5'}: if a section is too brief, lacks data comparisons, includes exact numbers in a Task 1 Overview, uses informal slang in Writing, stays too personal in Speaking Part 3, or has grammar/article/preposition/collocation flaws, set "meets_target": false!
+- Catch even tiny language errors in "micro_fixes" (articles a/an/the, prepositions, singular/plural, verb forms, collocations) and explain the "grammar_formulas" ("rumus kata ini bertemu kata ini").
+- In "next_revision_tip", give concrete guidance + a short model phrasing hint (do NOT dump the entire finished answer for them unless showing a 1-sentence example).
+- Set "ready_to_finish": true ONLY if ALL sections in the framework are filled and meet ${targetBand ? `Band ${targetBand}` : 'Band 7.5'}.
+
+Reply with ONLY valid JSON, no markdown:
+{"overall_coaching":"","estimated_overall_band":0,"ready_to_finish":false,"sections_feedback":[{"key":"","title":"","meets_target":false,"estimated_band":0,"status_label":"","coaching_feedback":"","micro_fixes":[{"original":"","better":"","why":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"next_revision_tip":""}]}
+Write coaching_feedback, overall_coaching, status_label, why, rule, and next_revision_tip in ${config.feedbackLanguage}; keep English quotes and examples in natural English.`;
+}
+
+function buildPracticeFinalizePrompt({
+  type,
+  part,
+  question,
+  topic,
+  targetBand,
+  selectedOption,
+  sections = [],
+  visual,
+  hasImage,
+  hasAudio,
+}) {
+  const effectiveTarget = targetBand || config.targetUpgradeBand;
+  const visualBlock = !hasImage && visual ? `\nChart/Visual data:\n${JSON.stringify(visual)}` : '';
+  const imageRule = hasImage ? '\nCRITICAL: Base Task 1 accuracy checks strictly on the attached image.' : '';
+  const audioRule = hasAudio
+    ? '\nAudio recording(s) are attached; include real pronunciation/delivery observations in pronunciation_note and examiner_summary.'
+    : '';
+
+  const assembledText = sections
+    .map((s) => `[${s.title}]\n${(s.draft || '').trim()}`)
+    .filter((x) => !x.endsWith(']\n'))
+    .join('\n\n');
+
+  const memorizationGuideRule =
+    type === 'speaking'
+      ? 'For "memorization_advice": give clear IELTS Speaking advice on whether the student should memorize this answer! Explain WHY they must NOT memorize the full script word-for-word (sounds robotic/rehearsed and lowers Fluency & Pronunciation), and WHAT they SHOULD memorize/internalize (the 3-step idea flow, key collocation chunks, and grammar formulas) plus a 3-step aloud rehearsal routine.'
+      : 'For "memorization_advice": give clear IELTS Writing advice on what NOT to memorize (never memorize canned template sentences) vs WHAT to internalize (paragraph structure formulas, linking patterns, and collocations from this topic).';
+
+  return `You are BOTH a strict IELTS Academic Examiner and an elite IELTS Coach concluding a Guided Practice session.
+Task: ${type} - ${part} | Topic: ${topic || 'General'}
+${buildTargetGuidance(targetBand)}
+Chosen Strategy/Option: ${selectedOption || 'Custom'}${imageRule}${audioRule}
+
+Prompt:
+"""${question}"""${visualBlock}
+
+Student's Built Answer (section-by-section):
+"""${assembledText}"""
+
+Requirements:
+1. Evaluate all 4 official criteria (${CRITERIA[type]}) strictly and calculate "overall" (0.5 steps).
+2. Provide "target_band_verdict": clearly state whether the built answer now meets Band ${effectiveTarget} and why.
+3. Catch ALL micro & major errors in "corrections", upgrade weak vocabulary in "collocation_tips", and list 4-6 reusable "grammar_formulas" ("rumus kata bertemu kata").
+4. Provide "assembled_answer" (cleanly formatted full version of the student's draft) and "upgraded_version" (Band ${Math.max(8, Number(effectiveTarget) || 8)} polished model rewrite keeping the student's chosen angle).
+5. ${memorizationGuideRule}
+6. For "reading_recommendations": use Google Search (if available) to recommend 3-4 REAL, reputable English/academic websites & articles directly relevant to THIS topic ("${topic}") and the student's chosen angle (e.g., BBC Future, Our World in Data, The Economist, Aeon, Nature, WHO, UNESCO, British Council LearnEnglish). Only put exact article URLs verified by Google Search; otherwise put the verified section/homepage URL and real article title/search topic. Explain why each reading builds academic ideas and vocabulary for IELTS.
+
+Reply with ONLY valid JSON, no markdown:
+{"examiner_summary":"","target_band_verdict":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"assembled_answer":"","upgraded_version":"","strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"memorization_advice":{"should_memorize":"","what_not_to_memorize":"","what_to_remember":[""],"practice_routine":""},"reading_recommendations":[{"site_name":"","article_title":"","url":"","why_it_helps":"","key_vocab":[""]}],"next_steps":[""],"pronunciation_note":""}
+Write explanations in ${config.feedbackLanguage}; keep English quotes, assembled_answer, upgraded_version, collocations, formulas, and key_vocab in natural English.`;
+}
+
+module.exports = {
+  buildPracticeBrainstormPrompt,
+  buildPracticeCheckPrompt,
+  buildPracticeFinalizePrompt,
+};

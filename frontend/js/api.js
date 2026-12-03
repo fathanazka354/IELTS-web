@@ -24,6 +24,9 @@ export const api = {
   reviewSingle: (payload) => postJson('/api/review', payload),
   reviewSpeakingPart: (payload) => postJson('/api/review/part', payload),
   reviewOverall: (partReports) => postJson('/api/review/overall', { partReports }),
+  practiceBrainstorm: (payload) => postJson('/api/practice/brainstorm', payload),
+  practiceCheck: (payload) => postJson('/api/practice/check', payload),
+  practiceFinalize: (payload) => postJson('/api/practice/finalize', payload),
   getHistory: () => requestJson('/api/history'),
   deleteHistory: (id) => requestJson(`/api/history?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
