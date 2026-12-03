@@ -1,6 +1,7 @@
 import { esc, formatReportDate } from './utils.js';
 import { playBtnHtml } from './audio.js';
 import { renderTask1Visual } from './charts.js';
+import { icon } from './ui.js';
 
 export function renderFormulasTable(formulas = [], heading = 'Grammar &amp; Word-Combination Formulas') {
   const rows = (formulas || [])
@@ -9,7 +10,7 @@ export function renderFormulasTable(formulas = [], heading = 'Grammar &amp; Word
       (f) => `<tr>
         <td><b>${esc(f.pattern || '-')}</b>${f.avoid ? `<div class="m" style="margin-top:4px"><span class="del">Avoid:</span> ${esc(f.avoid)}</div>` : ''}</td>
         <td>${esc(f.rule || '-')}</td>
-        <td>${esc(f.example || '-')} ${f.example ? playBtnHtml(f.example, '🔊', 0.9) : ''}</td>
+        <td>${esc(f.example || '-')} ${f.example ? playBtnHtml(f.example, 'Play', 0.9) : ''}</td>
       </tr>`
     )
     .join('');
@@ -43,7 +44,7 @@ export function renderReadingRecommendations(recs = [], groundingSources = []) {
       return `<div class="rpt-qa">
         <div class="rpt-qa-q">${esc(r.site_name || 'Academic Source')}${r.article_title ? ` — ${esc(r.article_title)}` : ''}</div>
         ${r.why_it_helps ? `<p class="rpt-qa-txt">${esc(r.why_it_helps)}</p>` : ''}
-        ${safeUrl ? `<div class="m" style="margin-top:4px"><a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="ext-link">Open Website / Article ↗</a></div>` : ''}
+        ${safeUrl ? `<div class="m" style="margin-top:4px"><a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="ext-link">Open Website / Article ${icon('external-link', 13)}</a></div>` : ''}
         ${vocab}
       </div>`;
     })
@@ -87,7 +88,7 @@ export function renderReportBody(j, opts = {}) {
                   (pf) => `
               <div class="pron-item">
                 <div><b>${esc(pf.word)}</b> ${pf.ipa ? `<span class="ipa">${esc(pf.ipa)}</span>` : ''}<div class="m">${esc(pf.tip || '')}</div></div>
-                <div class="row no-print" style="gap:5px">${playBtnHtml(pf.word, '🔊 Play', 0.9)}${playBtnHtml(pf.word, '🔊 Lambat', 0.68)}</div>
+                <div class="row no-print" style="gap:5px">${playBtnHtml(pf.word, 'Play', 0.9)}${playBtnHtml(pf.word, 'Slow', 0.68)}</div>
               </div>`
                 )
                 .join('') +
@@ -102,8 +103,8 @@ export function renderReportBody(j, opts = {}) {
             <p class="rpt-qa-txt">${esc(item.what_to_improve || '-')}</p>
             <div class="rpt-qa-lbl" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span>Recommended Answer (Band 7.5+)</span>
-              ${playBtnHtml(item.recommended_answer, '🔊 Dengarkan', 0.94)}
-              ${playBtnHtml(item.recommended_answer, '🔊 Lambat', 0.74)}
+              ${playBtnHtml(item.recommended_answer, 'Listen', 0.94)}
+              ${playBtnHtml(item.recommended_answer, 'Slow', 0.74)}
             </div>
             <p class="rpt-qa-txt">${esc(item.recommended_answer || '-')}</p>
             ${pFocus}
@@ -163,7 +164,7 @@ export function renderReportBody(j, opts = {}) {
   const collRows = (j.collocation_tips || [])
     .map(
       (c) =>
-        `<tr><td>${esc(c.weak_or_informal)}</td><td><b>${esc(c.natural_collocation)}</b> ${playBtnHtml(c.natural_collocation, '🔊', 0.9)}</td><td>${esc(c.usage_note)}</td></tr>`
+        `<tr><td>${esc(c.weak_or_informal)}</td><td><b>${esc(c.natural_collocation)}</b> ${playBtnHtml(c.natural_collocation, 'Play', 0.9)}</td><td>${esc(c.usage_note)}</td></tr>`
     )
     .join('');
   const collTbl = collRows
@@ -177,7 +178,7 @@ export function renderReportBody(j, opts = {}) {
   const drillRows = (j.pronunciation_drill || [])
     .map(
       (p) =>
-        `<tr><td><b>${esc(p.word)}</b><br><span class="ipa">${esc(p.ipa || '')}</span></td><td>${esc(p.tip || '')}</td><td class="no-print" style="white-space:nowrap">${playBtnHtml(p.word, '🔊 Play', 0.9)} ${playBtnHtml(p.word, '🔊 Lambat', 0.68)}</td></tr>`
+        `<tr><td><b>${esc(p.word)}</b><br><span class="ipa">${esc(p.ipa || '')}</span></td><td>${esc(p.tip || '')}</td><td class="no-print" style="white-space:nowrap">${playBtnHtml(p.word, 'Play', 0.9)} ${playBtnHtml(p.word, 'Slow', 0.68)}</td></tr>`
     )
     .join('');
   const drillTbl = drillRows
@@ -189,7 +190,7 @@ export function renderReportBody(j, opts = {}) {
     : '';
   const swHtml = `<div class="rpt-sec rpt-cols"><div><h3>Key Strengths</h3>${listHtml(j.strengths)}</div><div><h3>Areas for Improvement</h3>${listHtml(j.weaknesses)}</div></div>`;
   const upgHtml = j.upgraded_version
-    ? `<div class="rpt-sec"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Model Rewrite (Band 7.5+)</span> ${playBtnHtml(j.upgraded_version, '🔊 Dengarkan', 0.94)}</h3><div class="rpt-qa"><p class="rpt-qa-txt">${esc(j.upgraded_version)}</p></div></div>`
+    ? `<div class="rpt-sec"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Model Rewrite</span> ${playBtnHtml(j.upgraded_version, 'Listen', 0.94)}</h3><div class="rpt-qa"><p class="rpt-qa-txt">${esc(j.upgraded_version)}</p></div></div>`
     : '';
   const nextHtml = j.next_steps?.length
     ? `<div class="rpt-sec"><h3>Action Plan</h3>${listHtml(j.next_steps)}</div>`

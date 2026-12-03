@@ -131,12 +131,20 @@ async function generateQuestionFromImage({ imageBase64, imageMimeType, part = 'T
   };
 }
 
-async function generateWritingGame({ type = 'writing', part = 'Task 1', subType = '', topic = 'random', gameType = 'gap_fill' }) {
+async function generateWritingGame({
+  type = 'writing',
+  part = 'Task 1',
+  subType = '',
+  topic = 'random',
+  gameType = 'gap_fill',
+  targetBand = '7.5',
+}) {
   const chosenTopic = !topic || topic === 'random' ? pickRandomTopic() : topic;
-  const out = await runPrompt(buildWritingGamePrompt({ type, part, subType, topic: chosenTopic, gameType }));
+  const out = await runPrompt(buildWritingGamePrompt({ type, part, subType, topic: chosenTopic, gameType, targetBand }));
   return {
     ...out,
     topic: out?.topic || chosenTopic,
+    targetBand: out?.targetBand || targetBand,
     source: 'ai',
     provider: config.aiProvider,
     model: getActiveModel(),

@@ -208,6 +208,12 @@ export const BUILTIN_OVERVIEW_HUNTER = [
       'Overall, women are more active than men in older age groups, with activity peaking around middle age.',
     ],
     correct_index: 0,
+    samples_by_band: {
+      '6.0': 'Overall, older people do less exercise than younger people, and men are more active than women in all age groups.',
+      '7.0': 'Overall, the percentage of active adults drops as age increases for both men and women, with men consistently showing higher levels.',
+      '8.0': 'Overall, physical activity participation declines steadily with age for both genders, and men consistently record higher rates across every age bracket.',
+      '9.0': 'Overall, adherence to physical activity guidelines exhibits a pronounced inverse relationship with age across both sexes, with males outperforming females in every demographic cohort.',
+    },
     explanation: 'Option 1 summarizes BOTH main features (age decline + men higher in every group) with ZERO granular numbers. Option 2 dumps Body-paragraph figures into the Overview, and Option 3 misreads the data.',
   },
   {
@@ -240,6 +246,12 @@ export const BUILTIN_OVERVIEW_HUNTER = [
       'Overall, Riverside Park remained completely unchanged except for the west car park.',
     ],
     correct_index: 0,
+    samples_by_band: {
+      '6.0': 'Overall, the park changed a lot between 1995 and now, and many new buildings and facilities were added.',
+      '7.0': 'Overall, Riverside Park was transformed from a quiet natural area into a busier park with better parking and leisure facilities.',
+      '8.0': 'Overall, the park has been extensively modernised from a largely natural green space into a multi-facility recreational area.',
+      '9.0': 'Overall, Riverside Park underwent comprehensive commercialisation and infrastructural upgrading, shifting from a predominantly undeveloped woodland to a purpose-built leisure destination.',
+    },
     explanation: 'Option 1 gives a true big-picture summary of transformation (natural space → modern recreational hub). Option 2 only lists two minor details, and Option 3 is factually wrong.',
   },
 ];
@@ -252,7 +264,12 @@ export const BUILTIN_SPEAKING_SPINS = [
     mission: 'Use 1 contrast marker ("whereas" / "though") + 1 concrete weekend habit.',
     timeSec: 30,
     formula: 'Usually I lean towards + V-ing, though when [condition], I prefer to + V1.',
-    modelAnswer: 'Usually I lean towards spending my weekends outdoors—maybe going for an early morning run or grabbing coffee with friends—though if the weather is pouring rain, I’m happy to stay indoors and catch up on a good film.',
+    samplesByBand: {
+      '6.0': 'I prefer going outdoors on weekends because I like fresh air and meeting friends. Sometimes when it rains, I just stay at home and watch movies.',
+      '7.0': 'I generally prefer spending my weekends outdoors, such as going for a walk in the park or meeting friends at a café, though I stay indoors to watch films when the weather is bad.',
+      '8.0': 'Usually I lean towards spending my weekends outdoors—maybe going for an early morning run or grabbing coffee with friends—though if the weather is pouring rain, I’m happy to stay indoors and catch up on a good series.',
+      '9.0': 'By and large, I’m much more inclined to spend my weekends outdoors—ideally going for an invigorating trail run or catching up with close friends over coffee—though on gloomy, torrential afternoons, I’m quite content to curl up indoors with a compelling documentary.',
+    },
   },
   {
     id: 'spin_p2_1',
@@ -261,7 +278,12 @@ export const BUILTIN_SPEAKING_SPINS = [
     mission: 'Start with time/context ("Back when I was..."), then finish with 1 reflection phrase ("Looking back...").',
     timeSec: 35,
     formula: 'Back when I was..., I struggled with + V-ing; looking back, it taught me that...',
-    modelAnswer: 'Back when I started university, I really struggled with public speaking in English—my voice used to shake whenever I presented. Looking back, forcing myself to join a debate club taught me that confidence comes from preparation rather than perfection.',
+    samplesByBand: {
+      '6.0': 'A skill that took me a long time to learn is speaking English in front of people. When I was in university, I felt very nervous, but later I joined a club and improved.',
+      '7.0': 'Back when I started university, I struggled a lot with public speaking in English. After joining a debate club and practising every week, I gradually became confident. Looking back, it taught me to stay consistent.',
+      '8.0': 'Back when I started university, I really struggled with public speaking in English—my voice used to shake whenever I presented. Looking back, forcing myself to join a debate club taught me that confidence comes from preparation rather than perfection.',
+      '9.0': 'Back in my freshman year, presenting in English was genuinely daunting—my nerves would get the better of me before I even uttered a word. Looking back, committing to a weekly debate society didn’t merely sharpen my fluency; it fundamentally reshaped how I handle pressure.',
+    },
   },
   {
     id: 'spin_p3_1',
@@ -270,7 +292,12 @@ export const BUILTIN_SPEAKING_SPINS = [
     mission: 'Speak at society level (avoid "I/my") and use 1 hedging phrase ("largely because" / "tend to").',
     timeSec: 40,
     formula: 'Younger professionals tend to + V1, largely because + Clause.',
-    modelAnswer: 'I’d say younger professionals tend to switch roles more often largely because career loyalty no longer guarantees long-term security. On top of that, remote work and online job platforms make it far easier to pursue faster skill growth elsewhere.',
+    samplesByBand: {
+      '6.0': 'Young people change jobs more often today because they want higher salaries and better opportunities. Also, they can find new jobs easily on the internet.',
+      '7.0': 'Younger workers tend to switch jobs more frequently mainly because they prioritise fast career growth and flexible working conditions, whereas older generations valued long-term job stability.',
+      '8.0': 'I’d say younger professionals tend to switch roles more often largely because career loyalty no longer guarantees long-term security. On top of that, remote work and digital platforms make pursuing faster skill growth much easier.',
+      '9.0': 'A primary driver is that lifelong tenure with a single employer has largely vanished as an economic guarantee, prompting younger cohorts to treat lateral moves as the most pragmatic route to wage progression and skill diversification.',
+    },
   },
 ];
 

@@ -1,4 +1,5 @@
 import { esc } from './utils.js';
+import { icon } from './ui.js';
 
 const TTS_BANK = [];
 let activePlayBtn = null;
@@ -95,15 +96,21 @@ export function stopSpeech() {
   } catch {}
 }
 
-export function playBtnHtml(text, label = '🔊 Play', rate = 0.94) {
+export function playBtnHtml(text, label = 'Play', rate = 0.94) {
   const t = String(text || '').trim();
   if (!t) return '';
+  const cleanLabel = String(label || 'Play').replace(/^🔊\s*/u, '').trim() || 'Play';
   TTS_BANK.push(t);
   const idx = TTS_BANK.length - 1;
-  return `<button type="button" class="play-btn no-print js-play" data-tts-idx="${idx}" data-rate="${rate}" data-lbl="${esc(label)}">${esc(label)}</button>`;
+  return `<button type="button" class="play-btn no-print js-play" data-tts-idx="${idx}" data-rate="${rate}" data-lbl="${esc(cleanLabel)}">${icon('volume', 13)}<span>${esc(cleanLabel)}</span></button>`;
 }
 
 export function initAudioPlayButtons() {
+  const renderIdle = (b) => {
+    b.classList.remove('playing');
+    b.innerHTML = `${icon('volume', 13)}<span>${esc(b.dataset.lbl || 'Play')}</span>`;
+  };
+
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.js-play');
     if (!btn) return;
@@ -117,17 +124,13 @@ export function initAudioPlayButtons() {
 
     if (activePlayBtn === btn && window.speechSynthesis.speaking) {
       window.speechSynthesis.cancel();
-      btn.classList.remove('playing');
-      btn.textContent = btn.dataset.lbl || '🔊 Play';
+      renderIdle(btn);
       activePlayBtn = null;
       return;
     }
 
     window.speechSynthesis.cancel();
-    if (activePlayBtn) {
-      activePlayBtn.classList.remove('playing');
-      activePlayBtn.textContent = activePlayBtn.dataset.lbl || '🔊 Play';
-    }
+    if (activePlayBtn) renderIdle(activePlayBtn);
 
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-GB';
@@ -138,11 +141,10 @@ export function initAudioPlayButtons() {
 
     activePlayBtn = btn;
     btn.classList.add('playing');
-    btn.textContent = '■ Stop';
+    btn.innerHTML = `${icon('square', 12)}<span>Stop</span>`;
 
     const reset = () => {
-      btn.classList.remove('playing');
-      btn.textContent = btn.dataset.lbl || '🔊 Play';
+      renderIdle(btn);
       if (activePlayBtn === btn) activePlayBtn = null;
     };
     u.onend = reset;

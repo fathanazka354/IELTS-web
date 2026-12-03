@@ -5,6 +5,7 @@ import { createSpeakingModule, PART_CFG } from './speaking.js';
 import { createWritingModule } from './writing.js';
 import { createHistoryModule } from './history.js';
 import { navigateRoute, parseRoute } from './router.js';
+import { hydrateDomIcons } from './ui.js';
 
 let localQuestions = {};
 let allTopics = [];
@@ -122,6 +123,7 @@ async function handleRetestFromHistory(item) {
 }
 
 async function init() {
+  hydrateDomIcons();
   initAudioPlayButtons();
   $('tS').onclick = () => showTab('speaking');
   $('tW').onclick = () => showTab('writing');

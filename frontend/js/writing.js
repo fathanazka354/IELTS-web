@@ -5,6 +5,7 @@ import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
+import { icon } from './ui.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
@@ -318,7 +319,7 @@ export function createWritingModule(
           <button id="wrNewTask" type="button">Buat Soal Baru</button>
           ${autoBadge}
         </div>
-        <button class="p" id="wrPrint" type="button">Print / Simpan PDF</button>
+        <button class="p" id="wrPrint" type="button">${icon('printer', 14)} Print / Simpan PDF</button>
       </div>`;
 
       const reportHtml = renderReviewCard(j, `${$('wrPart').value} · ${wrCurTopic}`, {
@@ -339,7 +340,7 @@ export function createWritingModule(
         <div class="row-between no-print" style="margin-bottom:10px">
           <div class="row">
             <button class="p" id="wrRetrySubmit" type="button">Coba Nilai Ulang</button>
-            ${canEditBack ? '<button id="wrBackEdit" type="button">← Kembali ke Editor</button>' : ''}
+            ${canEditBack ? `<button id="wrBackEdit" type="button">${icon('arrow-left', 15)} Kembali ke Editor</button>` : ''}
             <button id="wrRetrySame" type="button">Ulangi Soal yang Sama</button>
             <button id="wrNewTask" type="button">Buat Soal Baru</button>
           </div>

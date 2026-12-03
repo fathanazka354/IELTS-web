@@ -1,6 +1,7 @@
 import { $, esc } from './utils.js';
 import { api } from './api.js';
 import { renderReviewCard, renderOverallReport } from './report.js';
+import { icon } from './ui.js';
 
 export function createHistoryModule(onRetest, onRouteChange = () => {}) {
   let histData = [];
@@ -89,11 +90,11 @@ export function createHistoryModule(onRetest, onRouteChange = () => {}) {
         });
 
     $('histDetail').innerHTML = `<div class="row-between no-print" style="margin-bottom:8px">
-      <button type="button" id="histBack">← Kembali ke Riwayat</button>
+      <button type="button" id="histBack">${icon('arrow-left', 15)} Kembali ke Riwayat</button>
       <div class="row">
-        <button type="button" class="p" id="histRetest">Retest Soal yang Sama</button>
-        <button type="button" id="histPrint">Print / Simpan PDF</button>
-        <button type="button" class="ghost del" id="histDel">Hapus</button>
+        <button type="button" class="p" id="histRetest">${icon('rotate-ccw', 15)} Retest Soal yang Sama</button>
+        <button type="button" id="histPrint">${icon('printer', 15)} Print / Simpan PDF</button>
+        <button type="button" class="ghost del" id="histDel">${icon('trash', 15)} Hapus</button>
       </div>
     </div>${reportHtml}`;
 

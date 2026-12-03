@@ -259,76 +259,93 @@ Reply with ONLY valid JSON, no markdown:
 Write in natural British/International exam English.`;
 }
 
-function buildWritingGamePrompt({ type = 'writing', part = 'Task 1', subType = '', topic = 'random', gameType = 'gap_fill' }) {
+function buildWritingGamePrompt({
+  type = 'writing',
+  part = 'Task 1',
+  subType = '',
+  topic = 'random',
+  gameType = 'gap_fill',
+  targetBand = '7.5',
+}) {
   const categoryLabel = subType || (type === 'speaking' ? part : part === 'Task 1' ? 'process or chart' : 'opinion essay');
+  const bandLabel = targetBand || '7.5';
+  const bandGuide = `Calibrate vocabulary, grammar complexity, and lexical precision strictly to IELTS Band ${bandLabel} standard (supports Band 6.0 through 9.0).`;
 
   if (gameType === 'collocation_match') {
     return `You are an IELTS ${type === 'speaking' ? 'Speaking' : 'Academic Writing'} coach creating a "Collocation Speed Match" game in English.
-Section: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic}
-Create 6 high-value Band 8.0+ collocation / word-formula pairs ("pairs": [{"id":"p1","left":"...","right":"...","example":"..."}]) where matching "left" + "right" forms a natural IELTS phrase (e.g., left: "pose a", right: "serious threat to"; or left: "account", right: "for 42% of"; or left: "bridge the", right: "digital divide"). Ensure every left item uniquely pairs with only its own right item.
+Section: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic} | Target: Band ${bandLabel}
+${bandGuide}
+Create 6 Band ${bandLabel} collocation / word-formula pairs ("pairs": [{"id":"p1","left":"...","right":"...","example":"..."}]) where matching "left" + "right" forms a natural IELTS phrase. Ensure every left item uniquely pairs with only its own right item.
 
 Reply with ONLY valid JSON, no markdown:
-{"gameType":"collocation_match","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","title":"","pairs":[{"id":"p1","left":"","right":"","example":""}]}`;
+{"gameType":"collocation_match","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","targetBand":"${bandLabel}","title":"","pairs":[{"id":"p1","left":"","right":"","example":""}]}`;
   }
 
   if (gameType === 'register_duel') {
     return `You are an IELTS ${type === 'speaking' ? 'Speaking' : 'Academic Writing'} coach creating a "60-Second Register Duel" game in English.
-Section: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic}
-Create 5 quick rounds ("rounds") upgrading a weak/informal Band 5.5 expression ("informal") to a natural Band 8.0+ ${type === 'speaking' ? 'idiomatic/natural spoken' : 'academic'} equivalent.
+Section: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic} | Target: Band ${bandLabel}
+${bandGuide}
+Create 5 quick rounds ("rounds") upgrading a weak/informal Band 5.5 expression ("informal") to a natural Band ${bandLabel} ${type === 'speaking' ? 'idiomatic/natural spoken' : 'academic'} equivalent.
 Each round: {"informal":"","context_sentence":"sentence with ___","options":["","",""],"correct_index":0,"formula":"","explanation":""}.
 
 Reply with ONLY valid JSON, no markdown:
-{"gameType":"register_duel","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","title":"","rounds":[{"informal":"","context_sentence":"","options":["","",""],"correct_index":0,"formula":"","explanation":""}]}`;
+{"gameType":"register_duel","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","targetBand":"${bandLabel}","title":"","rounds":[{"informal":"","context_sentence":"","options":["","",""],"correct_index":0,"formula":"","explanation":""}]}`;
   }
 
   if (gameType === 'overview_hunter') {
     return `You are an IELTS Academic Writing Task 1 coach creating a "Data Detective: Overview Hunter" game in English.
-Focus: ${categoryLabel} | Topic: ${topic}
+Focus: ${categoryLabel} | Topic: ${topic} | Target: Band ${bandLabel}
+${bandGuide}
 1. Write a realistic Task 1 prompt ("question") and a clear "visual" object ("line", "bar", "pie", "table", or "process").
 2. Write 3 candidate Overview paragraphs ("options": ["","",""]):
-   - ONLY 1 ("correct_index": 0, 1, or 2) is Band 8.5+ (summarizes major trends/extremes/stages WITHOUT citing granular numbers or misreading data).
+   - ONLY 1 ("correct_index": 0, 1, or 2) meets Band ${bandLabel} (summarizes major trends/extremes/stages WITHOUT citing granular numbers or misreading data).
    - The other 2 must fail cleanly (e.g., one dumps specific numbers/percentages in the overview, and one misstates the main trend or omits half the visual).
-3. Explain in "explanation" why the correct overview earns Band 8.5+ and why the other two lose marks.
+3. Also provide "samples_by_band" showing short 1-2 sentence overview examples for Band 6.0, 7.0, 8.0, and 9.0 on this same chart.
+4. Explain in "explanation" why the correct overview earns Band ${bandLabel} and why the other two lose marks.
 
 Reply with ONLY valid JSON, no markdown:
-{"gameType":"overview_hunter","part":"Task 1","subType":"${categoryLabel}","topic":"${topic}","title":"","question":"","visual":null,"options":["","",""],"correct_index":0,"explanation":""}`;
+{"gameType":"overview_hunter","part":"Task 1","subType":"${categoryLabel}","topic":"${topic}","targetBand":"${bandLabel}","title":"","question":"","visual":null,"options":["","",""],"correct_index":0,"samples_by_band":{"6.0":"","7.0":"","8.0":"","9.0":""},"explanation":""}`;
   }
 
   if (gameType === 'order_scramble') {
     return `You are an IELTS ${type === 'speaking' ? 'Speaking' : 'Academic Writing'} teacher creating a Cohesion & Structure Ordering puzzle in English.
-Task: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic}
+Task: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic} | Target: Band ${bandLabel}
+${bandGuide}
 1. Write a realistic short IELTS ${part} prompt ("question") and, if Writing Task 1, a compact "visual" (line/bar/pie/table/process).
-2. Write a cohesive Band 8.5 model response split into 5 logical consecutive blocks ("items": [{"id":"b1","role":"Introduction / Step","text":"..."}]) in the CORRECT order.
+2. Write a cohesive Band ${bandLabel} model response split into 5 logical consecutive blocks ("items": [{"id":"b1","role":"Introduction / Step","text":"..."}]) in the CORRECT order.
 3. For each block, explain in "note" (English) why it belongs in that exact position.
 
 Reply with ONLY valid JSON, no markdown:
-{"gameType":"order_scramble","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","title":"","question":"","visual":null,"items":[{"id":"b1","role":"","text":"","note":""}]}`;
+{"gameType":"order_scramble","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","targetBand":"${bandLabel}","title":"","question":"","visual":null,"items":[{"id":"b1","role":"","text":"","note":""}]}`;
   }
 
   if (gameType === 'upgrade_spot') {
-    return `You are an IELTS ${type === 'speaking' ? 'Speaking' : 'Academic Writing'} coach creating a "Spot & Upgrade Band 5.5 -> Band 8.5" mini-game in English.
-Task: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic}
+    return `You are an IELTS ${type === 'speaking' ? 'Speaking' : 'Academic Writing'} coach creating a "Spot & Upgrade to Band ${bandLabel}" mini-game in English.
+Task: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic} | Target: Band ${bandLabel}
+${bandGuide}
 Create 4 short challenge rounds ("rounds"). Each round has:
-- "flawed_sentence": an English sentence containing a realistic Band 5.5-6.0 IELTS error (e.g. "despite of", wrong preposition, weak/informal collocation, tense error, or faulty trend verb).
-- "options": 3 candidate rewrites (only 1 is Band 8.5 natural & accurate; 2 contain subtle traps).
+- "flawed_sentence": an English sentence containing a realistic Band 5.0-5.5 IELTS error.
+- "options": 3 candidate rewrites (only 1 matches Band ${bandLabel} accuracy & register; 2 contain subtle traps).
 - "correct_index": 0, 1, or 2.
 - "formula": the exact grammar/collocation formula ("word X + word Y").
 - "explanation": clear English explanation of why the correct option works and why the traps fail.
 
 Reply with ONLY valid JSON, no markdown:
-{"gameType":"upgrade_spot","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","title":"","rounds":[{"flawed_sentence":"","options":["","",""],"correct_index":0,"formula":"","explanation":""}]}`;
+{"gameType":"upgrade_spot","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","targetBand":"${bandLabel}","title":"","rounds":[{"flawed_sentence":"","options":["","",""],"correct_index":0,"formula":"","explanation":""}]}`;
   }
 
-  return `You are an IELTS ${type === 'speaking' ? 'Speaking' : 'Academic Writing'} teacher creating an interactive "Complete the Band 8.5+ Model Answer" gap-fill puzzle in English.
-Task: ${type} ${part} | Subtype: ${categoryLabel} | Topic: ${topic}
+  return `You are an official IELTS ${type === 'speaking' ? 'Speaking' : 'Academic Writing'} teacher creating an interactive "Complete the Band ${bandLabel} Model Answer" gap-fill puzzle in English.
+Task: ${type} ${part} | Subtype: ${categoryLabel} | Topic: ${topic} | Target: Band ${bandLabel}
+${bandGuide}
 1. Write a realistic IELTS ${part} prompt ("question"). If Writing Task 1, include a clear "visual" object ("line", "bar", "pie", "table", or "process").
-2. Write a Band 8.5+ model answer ("text_with_blanks") containing EXACTLY 6-8 blanks formatted strictly as {{0}}, {{1}}, {{2}}... inside the prose text (use \\n\\n between paragraphs).
-   - Blanks should test sequencing words, linking devices, prepositions, academic collocations, and verb forms.
+2. Write a Band ${bandLabel} model answer ("text_with_blanks") containing EXACTLY 6-8 blanks formatted strictly as {{0}}, {{1}}, {{2}}... inside the prose text (use \\n\\n between paragraphs).
+   - Blanks should test sequencing words, linking devices, prepositions, collocations, and verb forms appropriate for Band ${bandLabel}.
 3. Provide "blanks": [{"index":0,"answer":"...","explanation":"why this word/phrase fits grammatically and cohesively (English)"}].
 4. Provide "distractors": 2 extra plausible English words/phrases that do NOT fit any blank.
+5. Also provide "samples_by_band": {"6.0":"...","7.0":"...","8.0":"...","9.0":"..."} giving a concise 2-3 sentence comparison excerpt for each band level.
 
 Reply with ONLY valid JSON, no markdown:
-{"gameType":"gap_fill","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","title":"","question":"","visual":null,"text_with_blanks":"","blanks":[{"index":0,"answer":"","explanation":""}],"distractors":["",""]}`;
+{"gameType":"gap_fill","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","targetBand":"${bandLabel}","title":"","question":"","visual":null,"text_with_blanks":"","blanks":[{"index":0,"answer":"","explanation":""}],"distractors":["",""],"samples_by_band":{"6.0":"","7.0":"","8.0":"","9.0":""}}`;
 }
 
 module.exports = {

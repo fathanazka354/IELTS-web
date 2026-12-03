@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>IELTS Assessment Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
 </head>
 <body>
@@ -63,9 +66,10 @@
               <option value="6.0">Target Band 6.0</option>
               <option value="6.5">Target Band 6.5</option>
               <option value="7.0">Target Band 7.0</option>
-              <option value="7.5">Target Band 7.5 (Ketat)</option>
-              <option value="8.0">Target Band 8.0 (Sangat Ketat)</option>
-              <option value="8.5">Target Band 8.5 (Sangat Ketat)</option>
+              <option value="7.5">Target Band 7.5 (High)</option>
+              <option value="8.0">Target Band 8.0 (Strict)</option>
+              <option value="8.5">Target Band 8.5 (Strict)</option>
+              <option value="9.0">Target Band 9.0 (Expert)</option>
             </select>
           </div>
           <div class="opt full">
@@ -122,8 +126,8 @@
           <div class="row-between">
             <span class="pill" id="spMeta">Part 1 · Soal 1</span>
             <div class="row">
-              <button id="spSpeakBtn" type="button" class="ghost">🔊 Ulangi Soal</button>
-              <button id="spCancel" type="button" class="ghost">Batalkan</button>
+              <button id="spSpeakBtn" type="button" class="ghost"><span data-lucide-icon="volume" data-lucide-size="15"></span> Ulangi Soal</button>
+              <button id="spCancel" type="button" class="ghost"><span data-lucide-icon="x" data-lucide-size="15"></span> Batalkan</button>
             </div>
           </div>
           <p class="q" id="spQ"></p>
@@ -131,9 +135,9 @@
 
         <div class="card">
           <div class="row">
-            <button id="spRec" class="p" type="button">● Rekam</button>
-            <button id="spPrepDone" class="p" type="button" hidden>Mulai Bicara Sekarang →</button>
-            <button id="spNext" class="p" type="button">Soal Berikutnya →</button>
+            <button id="spRec" class="p" type="button"><span data-lucide-icon="mic" data-lucide-size="15"></span> Rekam</button>
+            <button id="spPrepDone" class="p" type="button" hidden>Mulai Bicara Sekarang <span data-lucide-icon="arrow-right" data-lucide-size="15"></span></button>
+            <button id="spNext" class="p" type="button">Soal Berikutnya <span data-lucide-icon="arrow-right" data-lucide-size="15"></span></button>
             <button id="spEndPart" type="button" hidden>Akhiri Part Ini</button>
             <span class="m" id="spRecSt"></span>
           </div>
@@ -177,6 +181,7 @@
                 <option value="7.5">Target 7.5</option>
                 <option value="8.0">Target 8.0</option>
                 <option value="8.5">Target 8.5</option>
+                <option value="9.0">Target 9.0</option>
               </select>
               <button id="wrGen" class="p" type="button">Soal AI Baru</button>
               <button id="wrRnd" type="button">Soal Lokal</button>

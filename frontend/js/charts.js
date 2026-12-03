@@ -1,4 +1,5 @@
 import { esc } from './utils.js';
+import { icon } from './ui.js';
 
 const CHART_COLORS = ['#1e3a5f', '#b45309', '#15803d', '#7c3aed', '#b91c1c', '#0369a1'];
 
@@ -150,7 +151,7 @@ function renderSingleVisualBody(visual) {
       steps
         .map(
           (st, i) =>
-            `<div class="proc-step"><b>Stage ${i + 1}</b><div style="margin-top:2px">${esc(st)}</div></div>${i < steps.length - 1 ? '<span class="proc-arr">→</span>' : ''}`
+            `<div class="proc-step"><b>Stage ${i + 1}</b><div style="margin-top:2px">${esc(st)}</div></div>${i < steps.length - 1 ? `<span class="proc-arr">${icon('arrow-right', 15)}</span>` : ''}`
         )
         .join('') +
       '</div>'

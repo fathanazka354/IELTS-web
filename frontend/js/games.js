@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
+import { icon, renderBandOptions, renderStatChip } from './ui.js';
 import {
   BUILTIN_COLLOCATION_SETS,
   BUILTIN_GAP_FILL_PUZZLES,
@@ -45,6 +46,14 @@ function shuffle(arr) {
   return copy;
 }
 
+function nearestSampleBand(targetBand, availableKeys) {
+  if (!availableKeys.length) return '8.0';
+  const targetNum = Number(targetBand) || 7.5;
+  return availableKeys.reduce((best, k) =>
+    Math.abs(Number(k) - targetNum) < Math.abs(Number(best) - targetNum) ? k : best
+  );
+}
+
 export function createGamesModule({
   type = 'writing',
   container,
@@ -58,6 +67,8 @@ export function createGamesModule({
     selectedPart: isSpeaking ? 'Part 1' : 'Task 1',
     selectedSubType: isSpeaking ? 'Part 1' : 'process',
     selectedTopic: 'random',
+    targetBand: '7.5',
+    sampleTabBand: '8.0',
     score: 0,
     streak: 0,
     solved: 0,
@@ -81,7 +92,7 @@ export function createGamesModule({
     regChecked: false,
     regDone: false,
 
-    // 3. Overview Hunter (Task 1)
+    // 3. Overview Hunter
     ovPuzzle: null,
     ovChoice: null,
     ovChecked: false,
@@ -162,6 +173,11 @@ export function createGamesModule({
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  function syncSampleTab(samplesMap) {
+    const keys = Object.keys(samplesMap || {});
+    if (keys.length) gm.sampleTabBand = nearestSampleBand(gm.targetBand, keys);
+  }
+
   function initCollocation(set) {
     gm.colSet = set;
     const pairs = set?.pairs || [];
@@ -190,6 +206,7 @@ export function createGamesModule({
     gm.ovPuzzle = puzzle;
     gm.ovChoice = null;
     gm.ovChecked = false;
+    syncSampleTab(puzzle?.samples_by_band);
   }
 
   function initSpeakingSpin(item) {
@@ -200,6 +217,7 @@ export function createGamesModule({
     gm.spinReport = null;
     gm.spinAudioBase64 = '';
     gm.spinAudioMime = '';
+    syncSampleTab(item?.samplesByBand);
     startCountdown(item?.timeSec || 30, () => render());
   }
 
@@ -211,6 +229,7 @@ export function createGamesModule({
     gm.gapPlaced = {};
     gm.gapActiveBlank = null;
     gm.gapChecked = false;
+    syncSampleTab(puzzle?.samples_by_band);
   }
 
   function initOrderPuzzle(puzzle) {
@@ -271,10 +290,10 @@ export function createGamesModule({
           id: `ai_spin_${Date.now()}`,
           part: gm.selectedPart,
           prompt: q,
-          mission: 'Include 1 contrast marker ("though"/"whereas") + 1 concrete example before the timer ends.',
+          mission: `Aim for Band ${gm.targetBand}: include 1 contrast marker + 1 concrete example before the timer ends.`,
           timeSec: gm.selectedPart === 'Part 1' ? 30 : 40,
           formula: 'Answer directly -> Explain why -> Add a concrete example or contrast.',
-          modelAnswer: '',
+          samplesByBand: {},
         });
       } else {
         const p = await api.generateWritingGame({
@@ -283,6 +302,7 @@ export function createGamesModule({
           subType: gm.selectedSubType,
           topic: gm.selectedTopic,
           gameType: gm.view,
+          targetBand: gm.targetBand,
         });
         if (gm.view === 'collocation_match') initCollocation(p);
         else if (gm.view === 'register_duel') initRegisterDuel(p);
@@ -301,30 +321,59 @@ export function createGamesModule({
 
   function statsBarHtml() {
     return `<div class="gm-stats no-print">
-      <span class="pill">Score: <b>${gm.score}</b></span>
-      <span class="pill">Streak: <b>${gm.streak}</b> 🔥</span>
-      <span class="pill">Completed: <b>${gm.solved}</b></span>
+      ${renderStatChip('trophy', 'Score', gm.score)}
+      ${renderStatChip('flame', 'Streak', gm.streak)}
+      ${renderStatChip('check', 'Done', gm.solved)}
+    </div>`;
+  }
+
+  function bandSamplesCardHtml(samplesMap, title = 'Sample Answers by Band Level (6.0 – 9.0)') {
+    const keys = Object.keys(samplesMap || {}).filter((k) => String(samplesMap[k] || '').trim());
+    if (!keys.length) return '';
+    const activeKey = keys.includes(gm.sampleTabBand) ? gm.sampleTabBand : nearestSampleBand(gm.targetBand, keys);
+    const activeText = samplesMap[activeKey] || '';
+    const tabsHtml = keys
+      .map(
+        (b) => `<button type="button" class="${activeKey === b ? 'on' : ''}" data-sample-band="${esc(b)}">Band ${esc(b)}</button>`
+      )
+      .join('');
+
+    return `<div class="card">
+      <div class="row-between">
+        <div class="row">
+          ${icon('award', 16)}
+          <b>${esc(title)}</b>
+        </div>
+        <div class="band-tabs">${tabsHtml}</div>
+      </div>
+      <div class="coach-box" style="margin-top:10px;margin-bottom:8px">
+        <div class="row-between">
+          <b>Band ${esc(activeKey)} Example</b>
+          ${playBtnHtml(activeText, 'Listen', 0.94)}
+        </div>
+        <p class="rpt-qa-txt" style="margin-top:6px">${esc(activeText)}</p>
+      </div>
     </div>`;
   }
 
   function availableGamesList() {
     if (isSpeaking) {
       return [
-        { id: 'speaking_spin', title: '🎲 30s Idea Spin', desc: 'Beat the clock with a random prompt, mission constraint, voice/text & AI check.' },
-        { id: 'collocation_match', title: '⚡ Collocation Speed Match', desc: 'Pair natural Band 8+ speaking phrases & X + Y formulas against a 45s timer.' },
-        { id: 'register_duel', title: '🎯 60s Natural Fluency Duel', desc: 'Upgrade flat Band 5.5 answers into fluent, natural Band 8+ expressions.' },
-        { id: 'gap_fill', title: '🧩 Model Answer Word-Bridge', desc: 'Drag or tap missing linkers and phrasal verbs into Band 8.5+ spoken answers.' },
-        { id: 'order_scramble', title: '🧱 Speaking Flow Scramble', desc: 'Order Cue Card / Part 3 arguments from opening stance to nuanced conclusion.' },
-        { id: 'upgrade_spot', title: '🔍 Spot & Fix Speaking Flaws', desc: 'Catch common speaking grammar traps ("discuss about", "very like") fast.' },
+        { id: 'speaking_spin', iconName: 'dice', title: '30s Idea Spin', desc: 'Beat the clock with a random prompt, mission constraint, voice/text & Band 6–9 examples.' },
+        { id: 'collocation_match', iconName: 'zap', title: 'Collocation Speed Match', desc: 'Pair natural speaking phrases & X + Y formulas against a 45s timer.' },
+        { id: 'register_duel', iconName: 'target', title: '60s Fluency Duel', desc: 'Upgrade flat Band 5.5 answers into fluent expressions matching your target band.' },
+        { id: 'gap_fill', iconName: 'puzzle', title: 'Model Answer Word-Bridge', desc: 'Drag or tap missing linkers and phrasal verbs into cohesive spoken answers.' },
+        { id: 'order_scramble', iconName: 'layers', title: 'Speaking Flow Scramble', desc: 'Order Cue Card / Part 3 arguments from opening stance to nuanced reflection.' },
+        { id: 'upgrade_spot', iconName: 'search', title: 'Spot & Fix Speaking Flaws', desc: 'Catch common speaking grammar traps ("discuss about", "very like") fast.' },
       ];
     }
     return [
-      { id: 'collocation_match', title: '⚡ Collocation Speed Match', desc: 'Pair academic verb + noun/preposition formulas against a 45s timer.' },
-      { id: 'register_duel', title: '🎯 60s Academic Register Duel', desc: 'Shoot Band 8.0+ academic equivalents for informal Band 5.5 phrases with combo streaks.' },
-      { id: 'overview_hunter', title: '🕵️ Data Detective: Overview Hunter', desc: 'Spot the single true Band 8.5+ Task 1 Overview and dodge granular-number traps.' },
-      { id: 'gap_fill', title: '🧩 Model Answer Word-Bridge', desc: 'Drag or tap linking, sequencing, and data words into Band 8.5+ model answers.' },
-      { id: 'order_scramble', title: '🧱 Cohesion Order Scramble', desc: 'Reorder shuffled paragraphs or PEEL sentences into logical IELTS flow.' },
-      { id: 'upgrade_spot', title: '🔍 Spot & Upgrade Band 5.5 → 8.5', desc: 'Fix subtle Task 1 & 2 grammar errors ("despite of") and learn X + Y formulas.' },
+      { id: 'collocation_match', iconName: 'zap', title: 'Collocation Speed Match', desc: 'Pair academic verb + noun/preposition formulas against a 45s timer.' },
+      { id: 'register_duel', iconName: 'target', title: '60s Register Duel', desc: 'Shoot academic equivalents for informal Band 5.5 phrases with combo streaks.' },
+      { id: 'overview_hunter', iconName: 'search', title: 'Data Detective: Overview', desc: 'Spot the true Task 1 Overview and compare Band 6.0–9.0 overview samples.' },
+      { id: 'gap_fill', iconName: 'puzzle', title: 'Model Answer Word-Bridge', desc: 'Drag or tap linking, sequencing, and data words into model answers.' },
+      { id: 'order_scramble', iconName: 'layers', title: 'Cohesion Order Scramble', desc: 'Reorder shuffled paragraphs or PEEL sentences into logical IELTS flow.' },
+      { id: 'upgrade_spot', iconName: 'sparkles', title: 'Spot & Upgrade Errors', desc: 'Fix subtle Task 1 & 2 grammar errors ("despite of") and learn X + Y formulas.' },
     ];
   }
 
@@ -332,35 +381,44 @@ export function createGamesModule({
     const gamesHtml = availableGamesList()
       .map(
         (g) => `<button type="button" class="pr-opt-card" data-open-game="${esc(g.id)}">
-          <b>${esc(g.title)}</b>
-          <span class="m" style="margin-top:4px">${esc(g.desc)}</span>
+          <div class="row" style="gap:7px">${icon(g.iconName, 16)}<b>${esc(g.title)}</b></div>
+          <span class="m" style="margin-top:6px">${esc(g.desc)}</span>
         </button>`
       )
       .join('');
+
+    const preStartBar = `<div class="card">
+      <div class="row-between">
+        <div>
+          <h2 class="card-title">${esc(isSpeaking ? 'Speaking Categories & Interactive Games' : 'Writing Categories & Interactive Games')}</h2>
+          <p class="m" style="margin:0">Choose your target band (6.0–9.0) before playing, then pick a game or category below.</p>
+        </div>
+        ${statsBarHtml()}
+      </div>
+      <div class="row" style="margin-top:12px">
+        <select id="gmHubBand" aria-label="Target Band">${renderBandOptions(gm.targetBand, { includeEmpty: false, prefix: 'Target Band ' })}</select>
+        <select id="gmHubTopic" aria-label="Topic">
+          <option value="random" ${gm.selectedTopic === 'random' ? 'selected' : ''}>Topic: Random</option>
+          ${(getTopics() || []).map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+        </select>
+      </div>
+    </div>`;
 
     if (isSpeaking) {
       const catCards = SPEAKING_CATEGORIES.map(
         (c) => `<div class="gm-cat-card">
           <div class="gm-cat-title">${esc(c.label)}</div>
           <div class="m" style="margin:4px 0 10px">${esc(c.desc)}</div>
-          <div class="row" style="gap:6px">
-            <button type="button" class="p" data-cat-play="${esc(c.id === 'idioms' ? 'collocation_match' : 'speaking_spin')}" data-part="${esc(c.part)}" data-sub="${esc(c.id)}">Play Games →</button>
+          <div class="row">
+            <button type="button" class="p" data-cat-play="${esc(c.id === 'idioms' ? 'collocation_match' : 'speaking_spin')}" data-part="${esc(c.part)}" data-sub="${esc(c.id)}">${icon('gamepad', 15)} Play Games</button>
           </div>
         </div>`
       ).join('');
 
-      return `<div class="card">
-        <div class="row-between">
-          <div>
-            <h2 class="card-title">Speaking Categories &amp; Interactive Games</h2>
-            <p class="m" style="margin:0">Quick-fire warm-ups, collocation speed matches, and speaking puzzles to build natural Band 8+ fluency without burnout.</p>
-          </div>
-          ${statsBarHtml()}
-        </div>
-      </div>
+      return `${preStartBar}
       <div class="card">
         <h3 class="card-title">Interactive Speaking Games</h3>
-        <div class="gm-games-grid">${gamesHtml}</div>
+        <div class="gm-games-grid" style="margin-top:10px">${gamesHtml}</div>
       </div>
       <div class="card">
         <h3 class="card-title">Speaking Practice Categories</h3>
@@ -376,25 +434,17 @@ export function createGamesModule({
           return `<div class="gm-cat-card">
             <div class="gm-cat-title">${esc(cat.label)}</div>
             <div class="m" style="margin:4px 0 10px">${esc(cat.desc)}</div>
-            <div class="row" style="gap:6px">
-              <button type="button" class="p" data-cat-play="${esc(defaultGame)}" data-part="${esc(partName)}" data-sub="${esc(cat.id)}">Play Games →</button>
+            <div class="row">
+              <button type="button" class="p" data-cat-play="${esc(defaultGame)}" data-part="${esc(partName)}" data-sub="${esc(cat.id)}">${icon('gamepad', 15)} Play Games</button>
             </div>
           </div>`;
         })
         .join('');
 
-    return `<div class="card">
-      <div class="row-between">
-        <div>
-          <h2 class="card-title">Writing Categories &amp; Interactive Games</h2>
-          <p class="m" style="margin:0">Pick any Writing Task 1 / Task 2 category to jump into interactive games — speed matches, register duels, overview detective, and puzzles.</p>
-        </div>
-        ${statsBarHtml()}
-      </div>
-    </div>
+    return `${preStartBar}
     <div class="card">
       <h3 class="card-title">Interactive Writing Games</h3>
-      <div class="gm-games-grid">${gamesHtml}</div>
+      <div class="gm-games-grid" style="margin-top:10px">${gamesHtml}</div>
     </div>
     <div class="card">
       <h3 class="card-title">Writing Task 1 — Choose Chart / Diagram Category</h3>
@@ -414,22 +464,22 @@ export function createGamesModule({
     const topics = getTopics() || [];
     const gameTabs = availableGamesList()
       .map(
-        (g) => `<button type="button" class="${gm.view === g.id ? 'p' : ''}" data-open-game="${esc(g.id)}" style="padding:5px 10px;font-size:12.5px">${esc(g.title)}</button>`
+        (g) => `<button type="button" class="btn-sm ${gm.view === g.id ? 'p' : ''}" data-open-game="${esc(g.id)}">${icon(g.iconName, 14)}${esc(g.title)}</button>`
       )
       .join('');
 
     return `<div class="card no-print">
       <div class="row-between">
         <div class="row">
-          <button type="button" class="ghost" data-gm-back="1">← Categories &amp; Games</button>
+          <button type="button" class="ghost" data-gm-back="1">${icon('arrow-left', 15)} Categories &amp; Games</button>
           <b>${esc(title)}</b>
         </div>
         <div class="row">
-          ${showTimer ? `<div class="tbox" style="padding:4px 10px"><div class="lbl">Timer</div><div class="big" id="gmTimerVal" style="font-size:17px">${fmt(gm.timerRem)}</div></div>` : ''}
+          ${showTimer ? `<span class="timer-chip">${icon('clock', 14)}<span id="gmTimerVal" class="big">${fmt(gm.timerRem)}</span></span>` : ''}
           ${statsBarHtml()}
         </div>
       </div>
-      <div class="row" style="margin-top:10px;gap:6px">${gameTabs}</div>
+      <div class="row" style="margin-top:10px">${gameTabs}</div>
       <div class="row" style="margin-top:10px">
         <select id="gmPart">
           ${parts.map((p) => `<option value="${esc(p)}" ${gm.selectedPart === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
@@ -437,12 +487,15 @@ export function createGamesModule({
         <select id="gmSub">
           ${subs.map((s) => `<option value="${esc(s.id)}" ${gm.selectedSubType === s.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
         </select>
+        <select id="gmBand" aria-label="Target Band">
+          ${renderBandOptions(gm.targetBand, { includeEmpty: false, prefix: 'Band ' })}
+        </select>
         <select id="gmTopic">
           <option value="random" ${gm.selectedTopic === 'random' ? 'selected' : ''}>Topic: Random</option>
           ${topics.map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
         </select>
-        <button type="button" data-gm-builtin="1">Next Built-in</button>
-        <button type="button" class="p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>Generate AI Game</button>
+        <button type="button" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next Built-in</button>
+        <button type="button" class="p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${icon('sparkles', 14)} Generate AI Game</button>
       </div>
     </div>`;
   }
@@ -472,17 +525,17 @@ export function createGamesModule({
 
     const examplesHtml = pairs
       .filter((p) => gm.colMatched.has(p.id) || timedOut)
-      .map((p) => `<li><b>${esc(p.left)} ${esc(p.right)}</b> — ${esc(p.example)} ${playBtnHtml(p.example, '🔊', 0.9)}</li>`)
+      .map((p) => `<li><b>${esc(p.left)} ${esc(p.right)}</b> — ${esc(p.example)} ${playBtnHtml(p.example, 'Play', 0.9)}</li>`)
       .join('');
 
     return `${gameToolbarHtml('Collocation Speed Match', { showTimer: true })}
     <div class="card">
       <div class="row-between">
-        <span class="pill">${esc(s.title || 'Collocation Speed Match')}</span>
-        <span class="m">Matched: <b>${gm.colMatched.size}/${pairs.length}</b> · Click a left card, then its matching partner on the right!</span>
+        <span class="pill">${esc(s.title || 'Collocation Speed Match')} · Target Band ${esc(gm.targetBand)}</span>
+        <span class="m">Matched: <b>${gm.colMatched.size}/${pairs.length}</b> · Click a left card, then its matching partner on the right.</span>
       </div>
-      ${allDone ? `<div class="coach-box"><b>All ${pairs.length} pairs matched with ${gm.timerRem}s left!</b> Bonus points awarded!</div>` : ''}
-      ${timedOut ? `<div class="coach-box"><b class="del">Time’s up!</b> Matched ${gm.colMatched.size}/${pairs.length}. Review the phrases below or try a new round.</div>` : ''}
+      ${allDone ? `<div class="coach-box"><b>All ${pairs.length} pairs matched with ${gm.timerRem}s left!</b> Speed bonus awarded.</div>` : ''}
+      ${timedOut ? `<div class="coach-box"><b class="del">Time’s up!</b> Matched ${gm.colMatched.size}/${pairs.length}. Review the phrases below or start a new round.</div>` : ''}
       <div class="gm-match-grid">
         <div class="gm-match-col">${leftHtml}</div>
         <div class="gm-match-col">${rightHtml}</div>
@@ -508,23 +561,23 @@ export function createGamesModule({
       })
       .join('');
 
-    return `${gameToolbarHtml(isSpeaking ? '60s Natural Fluency Duel' : '60s Academic Register Duel', { showTimer: true })}
+    return `${gameToolbarHtml(isSpeaking ? '60s Fluency Duel' : '60s Register Duel', { showTimer: true })}
     <div class="card">
       <div class="row-between">
-        <span class="pill">${esc(s.title || 'Register Duel')} · Round ${gm.regIdx + 1}/${rounds.length}</span>
+        <span class="pill">${esc(s.title || 'Register Duel')} · Round ${gm.regIdx + 1}/${rounds.length} · Band ${esc(gm.targetBand)}</span>
         <span class="pill">Combo Multiplier: <b>x${Math.min(3, 1 + Math.floor(gm.streak / 2))}</b></span>
       </div>
-      ${gm.regDone ? `<div class="coach-box"><b>60-Second Round Complete!</b> Current Score: ${gm.score}. Click "Next Built-in" or "Generate AI Game" to play another duel.</div>` : ''}
+      ${gm.regDone ? `<div class="coach-box"><b>60-Second Round Complete!</b> Score: ${gm.score}. Click "Next Built-in" or "Generate AI Game" to play another duel.</div>` : ''}
       <div class="coach-box" style="margin-top:10px">
         <div class="lbl" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--bad)">Weak / Informal (Band 5.5)</div>
-        <div style="font-size:17px;font-weight:700;margin-top:4px">"${esc(r.informal)}"</div>
+        <div style="font-size:16.5px;font-weight:700;margin-top:4px">"${esc(r.informal)}"</div>
         <div class="m" style="margin-top:6px">Context: <i>${esc(r.context_sentence)}</i></div>
       </div>
       <div class="pr-opt-grid" style="grid-template-columns:1fr;margin-top:12px">${optsHtml}</div>
       ${
         gm.regChecked
           ? `<div class="pr-sec-fb ${gm.regChoice === r.correct_index ? 'ok-box' : 'rev-box'}">
-              <b>${gm.regChoice === r.correct_index ? '✓ Direct Hit! (+Band 8+ Upgrade)' : 'Missed — see formula below:'}</b>
+              <div class="row" style="gap:6px">${icon(gm.regChoice === r.correct_index ? 'check' : 'x', 15)}<b>${gm.regChoice === r.correct_index ? `Direct Hit! (Band ${esc(gm.targetBand)} Upgrade)` : 'Missed — check the formula below:'}</b></div>
               <div style="margin-top:6px"><b>Formula:</b> <code>${esc(r.formula || '')}</code></div>
               <p class="rpt-qa-txt" style="margin-top:6px">${esc(r.explanation || '')}</p>
             </div>`
@@ -534,7 +587,7 @@ export function createGamesModule({
         <span class="m"></span>
         ${
           gm.regChecked && !gm.regDone
-            ? `<button type="button" class="p" data-reg-next="1">${gm.regIdx < rounds.length - 1 ? 'Next Target →' : 'Finish Duel →'}</button>`
+            ? `<button type="button" class="p" data-reg-next="1">${gm.regIdx < rounds.length - 1 ? 'Next Target' : 'Finish Duel'} ${icon('arrow-right', 15)}</button>`
             : ''
         }
       </div>
@@ -551,7 +604,7 @@ export function createGamesModule({
         const isOk = gm.ovChecked && idx === p.correct_index;
         const isBad = gm.ovChecked && isSel && idx !== p.correct_index;
         return `<button type="button" class="pr-opt-card ${isSel ? 'on' : ''} ${isOk ? 'ok-box' : isBad ? 'rev-box' : ''}" data-ov-pick="${idx}" ${gm.ovChecked ? 'disabled' : ''}>
-          <div class="row-between"><b>Candidate Overview ${idx + 1}</b>${isOk ? '<span class="pill ok">✓ Band 8.5+</span>' : isBad ? '<span class="pill del">✗ Trap</span>' : ''}</div>
+          <div class="row-between"><b>Candidate Overview ${idx + 1}</b>${isOk ? `<span class="pill ok">${icon('check', 13)} Accurate</span>` : isBad ? `<span class="pill del">${icon('x', 13)} Trap</span>` : ''}</div>
           <div style="margin-top:6px;font-size:14.5px">${esc(opt)}</div>
         </button>`;
       })
@@ -560,8 +613,8 @@ export function createGamesModule({
     return `${gameToolbarHtml('Data Detective: Overview Hunter')}
     <div class="card">
       <div class="row-between">
-        <span class="pill">Task 1 · ${esc(p.title || 'Overview Hunter')}</span>
-        <span class="m">Spot the single true Band 8.5+ Overview (main trends only, NO granular numbers!).</span>
+        <span class="pill">Task 1 · ${esc(p.title || 'Overview Hunter')} · Target Band ${esc(gm.targetBand)}</span>
+        <span class="m">Spot the single true Overview (main trends only, NO granular numbers).</span>
       </div>
       <p class="q" style="font-size:16px">${esc(p.question || '')}</p>
       ${visHtml}
@@ -569,16 +622,17 @@ export function createGamesModule({
       ${
         gm.ovChecked
           ? `<div class="pr-sec-fb ${gm.ovChoice === p.correct_index ? 'ok-box' : 'rev-box'}">
-              <b>${gm.ovChoice === p.correct_index ? '✓ Sharp Eye! (+20 pts)' : 'Trap Alert!'}</b>
+              <div class="row" style="gap:6px">${icon(gm.ovChoice === p.correct_index ? 'check' : 'x', 15)}<b>${gm.ovChoice === p.correct_index ? 'Sharp Eye! (+20 pts)' : 'Trap Alert!'}</b></div>
               <p class="rpt-qa-txt" style="margin-top:6px">${esc(p.explanation || '')}</p>
             </div>`
           : ''
       }
       <div class="row-between" style="margin-top:14px">
         <span class="m"></span>
-        <button type="button" class="p" data-ov-check="1" ${gm.ovChoice === null || gm.ovChecked ? 'disabled' : ''}>Check Overview</button>
+        <button type="button" class="p" data-ov-check="1" ${gm.ovChoice === null || gm.ovChecked ? 'disabled' : ''}>${icon('check', 15)} Check Overview</button>
       </div>
-    </div>`;
+    </div>
+    ${gm.ovChecked ? bandSamplesCardHtml(p.samples_by_band, 'Overview Comparison by Band (6.0 – 9.0)') : ''}`;
   }
 
   function speakingSpinHtml() {
@@ -587,27 +641,23 @@ export function createGamesModule({
     return `${gameToolbarHtml('30-Second Speaking Idea Spin', { showTimer: true })}
     <div class="card">
       <div class="row-between">
-        <span class="pill">${esc(it.part)} · Anti-Blank Challenge</span>
-        ${playBtnHtml(it.prompt, '🔊 Listen to Prompt', 0.94)}
+        <span class="pill">${esc(it.part)} · Target Band ${esc(gm.targetBand)}</span>
+        ${playBtnHtml(it.prompt, 'Listen to Prompt', 0.94)}
       </div>
       <p class="q">${esc(it.prompt)}</p>
       <div class="coach-box"><b>Bonus Mission:</b> ${esc(it.mission)}<br><b>Useful Formula:</b> <code>${esc(it.formula)}</code></div>
       <div class="row" style="margin-top:10px">
-        <button type="button" class="${gm.spinRecOn ? 'danger' : 'p'}" data-spin-rec="1">${gm.spinRecOn ? '■ Stop Recording' : gm.spinAudioBase64 ? '● Re-record Answer' : '● Record Spoken Answer'}</button>
-        <button type="button" data-spin-model="1">${gm.spinShowModel ? 'Hide Band 8.5 Sample' : 'Reveal Band 8.5 Sample'}</button>
+        <button type="button" class="${gm.spinRecOn ? 'danger' : 'p'}" data-spin-rec="1">${icon(gm.spinRecOn ? 'square' : 'mic', 15)} ${gm.spinRecOn ? 'Stop Recording' : gm.spinAudioBase64 ? 'Re-record Answer' : 'Record Spoken Answer'}</button>
+        <button type="button" data-spin-model="1">${icon('book-open', 15)} ${gm.spinShowModel ? 'Hide Band Samples (6.0–9.0)' : 'Compare Band Samples (6.0–9.0)'}</button>
       </div>
       ${gm.spinClipUrl ? `<audio controls src="${esc(gm.spinClipUrl)}"></audio>` : ''}
       <textarea id="gmSpinDraft" style="min-height:95px;margin-top:10px" placeholder="Or quickly type your 2-3 sentence spoken answer here before the timer ends...">${esc(gm.spinDraft)}</textarea>
       <div class="row-between" style="margin-top:10px">
-        <button type="button" data-gm-builtin="1">🎲 Spin Another Prompt</button>
-        <button type="button" class="p" data-spin-review="1" ${gm.busy ? 'disabled' : ''}>Get AI Quick Feedback →</button>
+        <button type="button" data-gm-builtin="1">${icon('dice', 15)} Spin Another Prompt</button>
+        <button type="button" class="p" data-spin-review="1" ${gm.busy ? 'disabled' : ''}>Get AI Quick Feedback ${icon('arrow-right', 15)}</button>
       </div>
     </div>
-    ${
-      gm.spinShowModel && it.modelAnswer
-        ? `<div class="card"><div class="row-between"><b>Band 8.5 Sample Response</b>${playBtnHtml(it.modelAnswer, '🔊 Hear Natural Flow', 0.94)}</div><p class="rpt-qa-txt" style="margin-top:8px">${esc(it.modelAnswer)}</p></div>`
-        : ''
-    }
+    ${gm.spinShowModel ? bandSamplesCardHtml(it.samplesByBand, 'Sample Answers by Band Level (6.0 – 9.0)') : ''}
     ${gm.spinReport ? renderReviewCard(gm.spinReport, `${it.part} · 30s Idea Spin Feedback`, { modeLabel: 'IELTS Speaking Quick Check' }) : ''}`;
   }
 
@@ -651,22 +701,22 @@ export function createGamesModule({
         .map((b) => {
           const tile = gm.gapTiles.find((t) => t.id === gm.gapPlaced[b.index]);
           const ok = tile && tile.word.toLowerCase() === String(b.answer || '').toLowerCase();
-          return `<tr><td>Gap ${b.index + 1}</td><td class="${ok ? 'ok' : 'del'}">${esc(tile?.word || '(empty)')}</td><td><b>${esc(b.answer)}</b> ${playBtnHtml(b.answer, '🔊', 0.9)}</td><td>${esc(b.explanation || '')}</td></tr>`;
+          return `<tr><td>Gap ${b.index + 1}</td><td class="${ok ? 'ok' : 'del'}">${esc(tile?.word || '(empty)')}</td><td><b>${esc(b.answer)}</b> ${playBtnHtml(b.answer, 'Play', 0.9)}</td><td>${esc(b.explanation || '')}</td></tr>`;
         })
         .join('');
-      resultHtml = `<div class="card"><div class="coach-box"><b>Result: ${correctCount}/${total} correct!</b></div><table class="rpt-tbl"><thead><tr><th>Gap</th><th>Your Choice</th><th>Correct Answer</th><th>Why It Fits</th></tr></thead><tbody>${expRows}</tbody></table></div>`;
+      resultHtml = `<div class="card"><div class="coach-box"><b>Result: ${correctCount}/${total} correct!</b></div><table class="rpt-tbl"><thead><tr><th>Gap</th><th>Your Choice</th><th>Correct Answer</th><th>Why It Fits</th></tr></thead><tbody>${expRows}</tbody></table></div>${bandSamplesCardHtml(p.samples_by_band, 'Compare Style by Band (6.0 – 9.0)')}`;
     }
 
     return `${gameToolbarHtml('Model Answer Word-Bridge Puzzle')}
     <div class="card">
-      <div class="row-between"><span class="pill">${esc(p.part)} · ${esc(p.title || p.subType)}</span><span class="m">Drag words into the boxes, or tap a word to fill the next blank!</span></div>
+      <div class="row-between"><span class="pill">${esc(p.part)} · ${esc(p.title || p.subType)} · Band ${esc(p.targetBand || gm.targetBand)}</span><span class="m">Drag words into the boxes, or tap a word to fill the next blank.</span></div>
       <p class="q" style="font-size:16px">${esc(p.question || '')}</p>
       ${visHtml}
       <div class="gm-puzzle-wrap">
         <div class="gm-prose-box"><p class="gm-prose">${proseHtml}</p></div>
         <div class="gm-bank"><div class="lbl" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--m);margin-bottom:8px">Word Bank</div><div class="gm-bank-list">${bankHtml}</div></div>
       </div>
-      <div class="row-between" style="margin-top:14px"><button type="button" data-gap-reset="1">Reset Blanks</button><button type="button" class="p" data-gap-check="1">Check Answers</button></div>
+      <div class="row-between" style="margin-top:14px"><button type="button" data-gap-reset="1">${icon('rotate-ccw', 14)} Reset Blanks</button><button type="button" class="p" data-gap-check="1">${icon('check', 15)} Check Answers</button></div>
     </div>${resultHtml}`;
   }
 
@@ -681,7 +731,7 @@ export function createGamesModule({
         const isOk = gm.orderChecked && expected && expected.id === item.id;
         const isBad = gm.orderChecked && (!expected || expected.id !== item.id);
         return `<div class="gm-ord-card ${isOk ? 'ok-box' : isBad ? 'rev-box' : ''}">
-          <div class="row-between"><span class="pill">Position ${idx + 1}${gm.orderChecked ? ` · ${esc(item.role)}` : ''}</span><div class="row" style="gap:6px"><button type="button" data-ord-up="${idx}" ${idx === 0 || gm.orderChecked ? 'disabled' : ''}>↑ Up</button><button type="button" data-ord-dn="${idx}" ${idx === gm.orderItems.length - 1 || gm.orderChecked ? 'disabled' : ''}>↓ Down</button></div></div>
+          <div class="row-between"><span class="pill">Position ${idx + 1}${gm.orderChecked ? ` · ${esc(item.role)}` : ''}</span><div class="row"><button type="button" class="btn-sm" data-ord-up="${idx}" ${idx === 0 || gm.orderChecked ? 'disabled' : ''}>${icon('arrow-up', 13)} Up</button><button type="button" class="btn-sm" data-ord-dn="${idx}" ${idx === gm.orderItems.length - 1 || gm.orderChecked ? 'disabled' : ''}>${icon('arrow-down', 13)} Down</button></div></div>
           <p class="rpt-qa-txt" style="margin-top:8px">${esc(item.text)}</p>
           ${gm.orderChecked && item.note ? `<div class="m" style="margin-top:6px"><b>Why here:</b> ${esc(item.note)}</div>` : ''}
         </div>`;
@@ -691,12 +741,12 @@ export function createGamesModule({
 
     return `${gameToolbarHtml('Cohesion & Order Scramble')}
     <div class="card">
-      <div class="row-between"><span class="pill">${esc(p.part)} · ${esc(p.title || p.subType)}</span><span class="m">Arrange the blocks from top (1) to bottom in logical order.</span></div>
+      <div class="row-between"><span class="pill">${esc(p.part)} · ${esc(p.title || p.subType)} · Band ${esc(p.targetBand || gm.targetBand)}</span><span class="m">Arrange the blocks from top (1) to bottom in logical order.</span></div>
       <p class="q" style="font-size:16px">${esc(p.question || '')}</p>
       ${visHtml}
       <div style="margin-top:12px">${cardsHtml}</div>
       ${gm.orderChecked ? `<div class="coach-box"><b>Order Score: ${correctCount}/${correctOrder.length} in the right position.</b></div>` : ''}
-      <div class="row-between" style="margin-top:14px"><div class="row"><button type="button" data-ord-shuffle="1">Reshuffle</button>${gm.orderChecked ? '<button type="button" data-ord-solve="1">Show Correct Order</button>' : ''}</div><button type="button" class="p" data-ord-check="1" ${gm.orderChecked ? 'disabled' : ''}>Check Order</button></div>
+      <div class="row-between" style="margin-top:14px"><div class="row"><button type="button" data-ord-shuffle="1">${icon('rotate-ccw', 14)} Reshuffle</button>${gm.orderChecked ? '<button type="button" data-ord-solve="1">Show Correct Order</button>' : ''}</div><button type="button" class="p" data-ord-check="1" ${gm.orderChecked ? 'disabled' : ''}>${icon('check', 15)} Check Order</button></div>
     </div>`;
   }
 
@@ -711,19 +761,19 @@ export function createGamesModule({
         const isOk = gm.upgradeChecked && idx === round.correct_index;
         const isBad = gm.upgradeChecked && isSel && idx !== round.correct_index;
         return `<button type="button" class="pr-opt-card ${isSel ? 'on' : ''} ${isOk ? 'ok-box' : isBad ? 'rev-box' : ''}" data-upg-pick="${idx}" ${gm.upgradeChecked ? 'disabled' : ''}>
-          <div class="row-between"><b>Option ${idx + 1}</b>${isOk ? '<span class="pill ok">✓ Band 8.5+</span>' : isBad ? '<span class="pill del">✗ Trap</span>' : ''}</div>
+          <div class="row-between"><b>Option ${idx + 1}</b>${isOk ? `<span class="pill ok">${icon('check', 13)} Target Band</span>` : isBad ? `<span class="pill del">${icon('x', 13)} Trap</span>` : ''}</div>
           <div style="margin-top:6px;font-size:14.5px">${esc(opt)}</div>
         </button>`;
       })
       .join('');
 
-    return `${gameToolbarHtml('Spot & Upgrade: Band 5.5 → Band 8.5')}
+    return `${gameToolbarHtml('Spot & Upgrade Errors')}
     <div class="card">
-      <div class="row-between"><span class="pill">${esc(p.part)} · Round ${gm.upgradeIdx + 1}/${rounds.length}</span><span class="m">Spot the grammar/collocation flaw and pick the Band 8.5+ upgrade.</span></div>
+      <div class="row-between"><span class="pill">${esc(p.part)} · Round ${gm.upgradeIdx + 1}/${rounds.length} · Target Band ${esc(p.targetBand || gm.targetBand)}</span><span class="m">Spot the grammar/collocation flaw and pick the accurate upgrade.</span></div>
       <div class="coach-box" style="margin-top:12px"><div class="lbl" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--bad)">Band 5.5 Sentence</div><div style="font-size:16px;font-weight:600;margin-top:4px">${esc(round.flawed_sentence)}</div></div>
       <div class="pr-opt-grid" style="grid-template-columns:1fr;margin-top:12px">${optsHtml}</div>
-      ${gm.upgradeChecked ? `<div class="pr-sec-fb ${gm.upgradeChoice === round.correct_index ? 'ok-box' : 'rev-box'}"><b>${gm.upgradeChoice === round.correct_index ? '✓ Correct Upgrade!' : 'Check the formula below:'}</b><div style="margin-top:6px"><b>Formula:</b> <code>${esc(round.formula || '')}</code></div><p class="rpt-qa-txt" style="margin-top:6px">${esc(round.explanation || '')}</p></div>` : ''}
-      <div class="row-between" style="margin-top:14px"><span class="m"></span>${gm.upgradeChecked ? `<button type="button" class="p" data-upg-next="1">${gm.upgradeIdx < rounds.length - 1 ? 'Next Round →' : 'Play New Challenge →'}</button>` : `<button type="button" class="p" data-upg-check="1" ${gm.upgradeChoice === null ? 'disabled' : ''}>Check Answer</button>`}</div>
+      ${gm.upgradeChecked ? `<div class="pr-sec-fb ${gm.upgradeChoice === round.correct_index ? 'ok-box' : 'rev-box'}"><div class="row" style="gap:6px">${icon(gm.upgradeChoice === round.correct_index ? 'check' : 'x', 15)}<b>${gm.upgradeChoice === round.correct_index ? 'Correct Upgrade!' : 'Check the formula below:'}</b></div><div style="margin-top:6px"><b>Formula:</b> <code>${esc(round.formula || '')}</code></div><p class="rpt-qa-txt" style="margin-top:6px">${esc(round.explanation || '')}</p></div>` : ''}
+      <div class="row-between" style="margin-top:14px"><span class="m"></span>${gm.upgradeChecked ? `<button type="button" class="p" data-upg-next="1">${gm.upgradeIdx < rounds.length - 1 ? 'Next Round' : 'Play New Challenge'} ${icon('arrow-right', 15)}</button>` : `<button type="button" class="p" data-upg-check="1" ${gm.upgradeChoice === null ? 'disabled' : ''}>${icon('check', 15)} Check Answer</button>`}</div>
     </div>`;
   }
 
@@ -812,6 +862,7 @@ export function createGamesModule({
       const res = await api.reviewSingle({
         type: 'speaking',
         part: gm.spinItem?.part || 'Part 1',
+        targetBand: gm.targetBand,
         question: `${gm.spinItem?.prompt} (Bonus mission: ${gm.spinItem?.mission})`,
         response: gm.spinDraft,
         audioBase64: gm.spinAudioBase64 || undefined,
@@ -830,6 +881,18 @@ export function createGamesModule({
   }
 
   function bindEvents() {
+    const hubBandEl = container.querySelector('#gmHubBand');
+    const hubTopicEl = container.querySelector('#gmHubTopic');
+    if (hubBandEl) hubBandEl.onchange = () => { gm.targetBand = hubBandEl.value; };
+    if (hubTopicEl) hubTopicEl.onchange = () => { gm.selectedTopic = hubTopicEl.value; };
+
+    container.querySelectorAll('[data-sample-band]').forEach((btn) => {
+      btn.onclick = () => {
+        gm.sampleTabBand = btn.dataset.sampleBand;
+        render();
+      };
+    });
+
     container.querySelectorAll('[data-open-game]').forEach((btn) => {
       btn.onclick = () => openGame(btn.dataset.openGame);
     });
@@ -848,6 +911,7 @@ export function createGamesModule({
 
     const partEl = container.querySelector('#gmPart');
     const subEl = container.querySelector('#gmSub');
+    const bandEl = container.querySelector('#gmBand');
     const topicEl = container.querySelector('#gmTopic');
     if (partEl) {
       partEl.onchange = () => {
@@ -860,6 +924,13 @@ export function createGamesModule({
       };
     }
     if (subEl) subEl.onchange = () => { gm.selectedSubType = subEl.value; };
+    if (bandEl) {
+      bandEl.onchange = () => {
+        gm.targetBand = bandEl.value;
+        syncSampleTab(gm.spinItem?.samplesByBand || gm.ovPuzzle?.samples_by_band || gm.gapPuzzle?.samples_by_band);
+        render();
+      };
+    }
     if (topicEl) topicEl.onchange = () => { gm.selectedTopic = topicEl.value; };
     container.querySelectorAll('[data-gm-builtin]').forEach((btn) => { btn.onclick = () => openGame(gm.view); });
     container.querySelectorAll('[data-gm-ai]').forEach((btn) => { btn.onclick = generateAiGame; });
@@ -895,7 +966,7 @@ export function createGamesModule({
       };
     });
 
-    // 2. Register duel (auto-checks on click for fast arcade feel!)
+    // 2. Register duel
     container.querySelectorAll('[data-reg-pick]').forEach((btn) => {
       btn.onclick = () => {
         if (gm.regChecked || gm.regDone) return;
@@ -961,7 +1032,6 @@ export function createGamesModule({
         if (spinDraftEl) gm.spinDraft = spinDraftEl.value;
         gm.spinShowModel = !gm.spinShowModel;
         render();
-        if (gm.spinShowModel && gm.spinItem?.modelAnswer) speakExaminer(gm.spinItem.modelAnswer, false);
       };
     });
     container.querySelectorAll('[data-spin-review]').forEach((btn) => { btn.onclick = reviewSpinResponse; });

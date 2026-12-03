@@ -3,8 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderFormulasTable, renderReviewCard } from './report.js';
-
-const BAND_OPTIONS = ['', '6.0', '6.5', '7.0', '7.5', '8.0', '8.5'];
+import { icon, renderBandOptions } from './ui.js';
 
 export function createPracticeController({
   type,
@@ -93,7 +92,7 @@ export function createPracticeController({
       <div class="row-between">
         <span class="pill">${esc(st.part)} · Topic: ${esc(st.actualTopic || st.topic)}${st.targetBand ? ` · Target Band ${esc(st.targetBand)}` : ''}</span>
         <div class="row">
-          ${!isWriting ? playBtnHtml(st.question, '🔊 Read Prompt Aloud', 0.94) : ''}
+          ${!isWriting ? playBtnHtml(st.question, 'Read Prompt Aloud', 0.94) : ''}
           <button type="button" class="ghost" data-pr-action="new_prompt">Change Prompt</button>
         </div>
       </div>
@@ -158,7 +157,7 @@ export function createPracticeController({
         <div class="opt">
           <label for="prBand_${type}">Target Band (Optional)</label>
           <select id="prBand_${type}">
-            ${BAND_OPTIONS.map((b) => `<option value="${esc(b)}" ${st.targetBand === b ? 'selected' : ''}>${b ? `Target Band ${b} (Strict Check)` : 'General Standard (No Specific Target)'}</option>`).join('')}
+            ${renderBandOptions(st.targetBand, { includeEmpty: true, emptyLabel: 'General Standard (No Specific Target)', prefix: 'Target Band ' })}
           </select>
         </div>
         <div class="opt">
@@ -241,7 +240,7 @@ export function createPracticeController({
       }</p>
       <textarea id="prBrainstorm_${type}" placeholder="Type your brainstorming notes in English here (bullet points or rough ideas)...">${esc(st.brainstorm)}</textarea>
       <div class="row" style="margin-top:12px">
-        <button type="button" class="p" data-pr-action="analyze_brainstorm" ${st.busy ? 'disabled' : ''}>Analyze Brainstorming &amp; Get Coaching →</button>
+        <button type="button" class="p" data-pr-action="analyze_brainstorm" ${st.busy ? 'disabled' : ''}>Analyze Brainstorming &amp; Get Coaching ${icon('arrow-right', 15)}</button>
       </div>
     </div>`;
   }
@@ -254,7 +253,7 @@ export function createPracticeController({
         const isSel = opt.id === st.selectedOptionId;
         const pts = (opt.key_points || []).map((k) => `<li>${esc(k)}</li>`).join('');
         return `<button type="button" class="pr-opt-card ${isSel ? 'on' : ''}" data-pr-opt="${esc(opt.id)}">
-          <div class="row-between"><b>${esc(opt.label)}</b><span class="pill">${isSel ? '✓ Selected' : 'Select Approach'}</span></div>
+          <div class="row-between"><b>${esc(opt.label)}</b><span class="pill">${isSel ? `${icon('check', 13)} Selected` : 'Select Approach'}</span></div>
           <div style="margin-top:6px;font-size:14px">${esc(opt.angle_summary)}</div>
           ${opt.why_high_band ? `<div class="m" style="margin-top:4px"><b>Why it scores high:</b> ${esc(opt.why_high_band)}</div>` : ''}
           ${pts ? `<ul class="rpt-list" style="margin-top:6px">${pts}</ul>` : ''}
@@ -278,7 +277,7 @@ export function createPracticeController({
       .join('');
 
     const collRows = (d.key_collocations || [])
-      .map((c) => `<tr><td><b>${esc(c.collocation)}</b> ${playBtnHtml(c.collocation, '🔊', 0.9)}</td><td>${esc(c.meaning_and_usage)}</td><td>${esc(c.example)}</td></tr>`)
+      .map((c) => `<tr><td><b>${esc(c.collocation)}</b> ${playBtnHtml(c.collocation, 'Play', 0.9)}</td><td>${esc(c.meaning_and_usage)}</td><td>${esc(c.example)}</td></tr>`)
       .join('');
 
     return `${promptBlockHtml()}
@@ -297,8 +296,8 @@ export function createPracticeController({
       ${renderFormulasTable(d.grammar_formulas, 'Grammar &amp; Word-Combination Formulas (Word X + Word Y)')}
       ${collRows ? `<div class="rpt-sec"><h3>Key Collocations &amp; Academic Vocabulary</h3><table class="rpt-tbl"><thead><tr><th>Collocation</th><th>Meaning &amp; Usage</th><th>Example</th></tr></thead><tbody>${collRows}</tbody></table></div>` : ''}
       <div class="row-between" style="margin-top:16px">
-        <button type="button" class="ghost" data-pr-step="1">← Edit Brainstorming</button>
-        <button type="button" class="p" data-pr-action="go_step3">Proceed to Section-by-Section Builder →</button>
+        <button type="button" class="ghost" data-pr-step="1">${icon('arrow-left', 15)} Edit Brainstorming</button>
+        <button type="button" class="p" data-pr-action="go_step3">Proceed to Section-by-Section Builder ${icon('arrow-right', 15)}</button>
       </div>
     </div>`;
   }
@@ -310,7 +309,7 @@ export function createPracticeController({
       .join('');
     return `<div class="pr-sec-fb ${fb.meets_target ? 'ok-box' : 'rev-box'}">
       <div class="row-between">
-        <b>${fb.meets_target ? '✓ Meets Target Band' : 'Needs Revision'} ${fb.estimated_band ? `(Est. Band ${esc(fb.estimated_band)})` : ''}</b>
+        <div class="row" style="gap:6px">${icon(fb.meets_target ? 'check' : 'x', 15)}<b>${fb.meets_target ? 'Meets Target Band' : 'Needs Revision'} ${fb.estimated_band ? `(Est. Band ${esc(fb.estimated_band)})` : ''}</b></div>
       </div>
       <p class="rpt-qa-txt" style="margin-top:6px">${esc(fb.coaching_feedback || '')}</p>
       ${fb.next_revision_tip ? `<div class="m" style="margin-top:6px"><b>Revision Tip:</b> ${esc(fb.next_revision_tip)}</div>` : ''}
@@ -329,12 +328,12 @@ export function createPracticeController({
       .map((s, idx) => {
         const fb = s.feedback;
         const badgeCls = fb ? (fb.meets_target ? 'ok' : 'warn') : '';
-        const badgeTxt = fb ? (fb.meets_target ? `✓ Meets Target (${fb.estimated_band || '-'})` : `Needs Revision (${fb.estimated_band || '-'})`) : 'Not Checked Yet';
+        const badgeTxt = fb ? (fb.meets_target ? `${icon('check', 13)} Meets Target (${fb.estimated_band || '-'})` : `Needs Revision (${fb.estimated_band || '-'})`) : 'Not Checked Yet';
         const formulas = (s.sentence_formulas || []).map((f) => `<li><code>${esc(f)}</code></li>`).join('');
         const isRecActive = st.activeRecKey === s.key;
         const recHtml = !isWriting
           ? `<div class="row" style="margin-top:8px">
-              <button type="button" class="${isRecActive ? 'danger' : ''}" data-pr-rec="${esc(s.key)}">${isRecActive ? '■ Stop Recording' : s.audioBase64 ? '● Re-record Practice Audio' : '● Record Practice Audio (Optional)'}</button>
+              <button type="button" class="${isRecActive ? 'danger' : ''}" data-pr-rec="${esc(s.key)}">${icon(isRecActive ? 'square' : 'mic', 15)} ${isRecActive ? 'Stop Recording' : s.audioBase64 ? 'Re-record Practice Audio' : 'Record Practice Audio (Optional)'}</button>
               ${s.durationSec ? `<span class="m">Audio saved (${s.durationSec}s)</span>` : ''}
             </div>
             ${s.clipUrl ? `<audio controls src="${esc(s.clipUrl)}"></audio>` : ''}`
@@ -343,7 +342,7 @@ export function createPracticeController({
         return `<div class="card">
           <div class="row-between">
             <b>${idx + 1}. ${esc(s.title)}</b>
-            <span class="pill ${badgeCls}">${esc(badgeTxt)}</span>
+            <span class="pill ${badgeCls}">${badgeTxt}</span>
           </div>
           <p class="m" style="margin:6px 0">${esc(s.what_to_do)}</p>
           ${formulas ? `<details class="pr-hint"><summary>View Sentence Formulas &amp; Starters</summary><ul class="rpt-list">${formulas}</ul></details>` : ''}
@@ -366,15 +365,15 @@ export function createPracticeController({
           <h3 class="card-title">Step 3 — Build Your Answer Section by Section</h3>
           ${chosenLabel ? `<div class="m">Selected strategy: <b>${esc(chosenLabel)}</b></div>` : ''}
         </div>
-        <button type="button" class="ghost" data-pr-step="2">← Review Framework &amp; Formulas</button>
+        <button type="button" class="ghost" data-pr-step="2">${icon('arrow-left', 15)} Review Framework &amp; Formulas</button>
       </div>
       ${overallBox}
     </div>
     ${sectionCards}
     <div class="card">
       <div class="row-between">
-        <button type="button" data-pr-action="check_all" ${st.busy || !hasDraft ? 'disabled' : ''}>Check All Sections</button>
-        <button type="button" class="p" data-pr-action="finalize" ${st.busy || !hasDraft ? 'disabled' : ''}>Finish Practice &amp; View Final Guide →</button>
+        <button type="button" data-pr-action="check_all" ${st.busy || !hasDraft ? 'disabled' : ''}>${icon('check', 15)} Check All Sections</button>
+        <button type="button" class="p" data-pr-action="finalize" ${st.busy || !hasDraft ? 'disabled' : ''}>Finish Practice &amp; View Final Guide ${icon('arrow-right', 15)}</button>
       </div>
     </div>`;
   }
@@ -393,9 +392,9 @@ export function createPracticeController({
     });
     return `${reportHtml}
     <div class="row no-print" style="margin-top:12px">
-      <button type="button" class="p" data-pr-step="3">← Back to Revise Sections</button>
-      <button type="button" data-pr-action="new_prompt">Practice New Prompt</button>
-      <button type="button" data-pr-action="print">Print / Save PDF</button>
+      <button type="button" class="p" data-pr-step="3">${icon('arrow-left', 15)} Back to Revise Sections</button>
+      <button type="button" data-pr-action="new_prompt">${icon('rotate-ccw', 14)} Practice New Prompt</button>
+      <button type="button" data-pr-action="print">${icon('printer', 14)} Print / Save PDF</button>
     </div>`;
   }
 

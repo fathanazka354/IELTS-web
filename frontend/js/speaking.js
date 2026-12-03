@@ -5,6 +5,7 @@ import { renderReviewCard, renderOverallReport } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
+import { icon } from './ui.js';
 
 export const PART_CFG = {
   'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
@@ -94,7 +95,7 @@ export function createSpeakingModule(
     };
     sp.mediaRec.start();
     sp.recOn = true;
-    $('spRec').textContent = '■ Stop Rekam';
+    $('spRec').innerHTML = `${icon('square', 14)} Stop Rekam`;
     $('spRec').className = 'danger';
     $('spRecSt').innerHTML = '<span class="rec-dot"></span> Sedang merekam...';
   }
@@ -105,7 +106,7 @@ export function createSpeakingModule(
       const rec = sp.mediaRec;
       rec.onstop = async () => {
         sp.recOn = false;
-        $('spRec').textContent = '● Rekam Ulang';
+        $('spRec').innerHTML = `${icon('mic', 15)} Rekam Ulang`;
         $('spRec').className = 'p';
         const durationSec = Math.max(1, Math.round((Date.now() - sp.recStart) / 1000));
         if (!sp.chunks.length) {
@@ -294,13 +295,13 @@ export function createSpeakingModule(
 
       const isLastInFrame = sp.qIdx >= qs.length - 1;
       if (partName === 'Part 2') {
-        $('spNext').textContent = 'Selesai Part 2 →';
+        $('spNext').innerHTML = `Selesai Part 2 ${icon('arrow-right', 15)}`;
       } else if (sp.partRem < MIN_NEXT_Q_SEC) {
-        $('spNext').textContent = `Selesai ${partName} →`;
+        $('spNext').innerHTML = `Selesai ${esc(partName)} ${icon('arrow-right', 15)}`;
       } else if (isLastInFrame) {
-        $('spNext').textContent = 'Pindah Topik Berikutnya →';
+        $('spNext').innerHTML = `Pindah Topik Berikutnya ${icon('arrow-right', 15)}`;
       } else {
-        $('spNext').textContent = 'Soal Berikutnya →';
+        $('spNext').innerHTML = `Soal Berikutnya ${icon('arrow-right', 15)}`;
       }
 
       $('spNote').placeholder = 'Opsional: catatan teks atau jawaban manual jika tidak rekam audio...';
@@ -319,9 +320,9 @@ export function createSpeakingModule(
           $('spRecSt').textContent = 'Klik Rekam untuk mulai bicara.';
         }
       } else {
-        $('spRec').textContent = '● Rekam';
+        $('spRec').innerHTML = `${icon('mic', 15)} Rekam`;
         $('spRec').className = 'p';
-        $('spRecSt').textContent = 'Klik ● Rekam untuk menjawab.';
+        $('spRecSt').textContent = 'Klik Rekam untuk menjawab.';
       }
     }
     updateTimerDisplays();
@@ -444,9 +445,9 @@ export function createSpeakingModule(
         sp.partReports.push(report);
         let nextBtn = '';
         if (hasMoreParts) {
-          nextBtn = `<div class="row no-print" style="margin-top:10px"><button class="p" id="spContPart" type="button">Lanjut ke ${esc(sp.partsOrder[sp.partIdx + 1])} →</button><button id="spPrint" type="button">Print / Simpan PDF</button></div>`;
+          nextBtn = `<div class="row no-print" style="margin-top:10px"><button class="p" id="spContPart" type="button">Lanjut ke ${esc(sp.partsOrder[sp.partIdx + 1])} ${icon('arrow-right', 15)}</button><button id="spPrint" type="button">${icon('printer', 14)} Print / Simpan PDF</button></div>`;
         } else if (sp.partsOrder.length > 1) {
-          nextBtn = `<div class="row no-print" style="margin-top:10px"><button class="p" id="spFinishAll" type="button">Lihat Band Keseluruhan →</button><button id="spPrint" type="button">Print / Simpan PDF</button></div>`;
+          nextBtn = `<div class="row no-print" style="margin-top:10px"><button class="p" id="spFinishAll" type="button">Lihat Band Keseluruhan ${icon('arrow-right', 15)}</button><button id="spPrint" type="button">${icon('printer', 14)} Print / Simpan PDF</button></div>`;
         } else {
           nextBtn = restartActionsHtml();
         }
