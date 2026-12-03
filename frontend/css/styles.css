@@ -92,7 +92,7 @@ main { max-width: 920px; margin: 0 auto; padding: 20px 16px 48px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-button, select, textarea {
+button, select, textarea, input[type="text"] {
   font: inherit;
   color: var(--t);
   background: var(--c);
@@ -101,7 +101,7 @@ button, select, textarea {
   padding: 8px 13px;
   transition: border-color .15s, background .15s;
 }
-select:focus, textarea:focus { outline: none; border-color: var(--p); }
+select:focus, textarea:focus, input[type="text"]:focus { outline: none; border-color: var(--p); }
 button { cursor: pointer; font-weight: 500; font-size: 14px; }
 button:hover:not(:disabled) { background: var(--c2); }
 button:disabled { opacity: .55; cursor: not-allowed; }

@@ -7,13 +7,19 @@ import { createPracticeController } from './practice.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
-export function createWritingModule(getLocalBank, onRouteChange = () => {}, getTopicsList = () => []) {
+export function createWritingModule(
+  getLocalBank,
+  onRouteChange = () => {},
+  getTopicsList = () => [],
+  onLocalBankUpdated = () => {}
+) {
   let wrMode = 'sim';
   const practice = createPracticeController({
     type: 'writing',
     container: $('wrPractice'),
     getTopics: getTopicsList,
     getLocalBank,
+    onLocalBankUpdated,
     onSyncRoute: () => syncRoute(),
   });
   let wrCur = '';
@@ -114,13 +120,55 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
     wrStartT(WR_LIMIT[$('wrPart').value]);
   }
 
-  function wrPickLocal(note) {
+  function normalizeLocalWrItem(entry, idx) {
+    if (entry && typeof entry === 'object') {
+      const lbl = entry.source || entry.topic || `Saved #${idx + 1}`;
+      return {
+        label: `${lbl}: ${String(entry.question || '').slice(0, 58)}...`,
+        topic: entry.source || entry.topic || 'Bank soal lokal',
+        question: entry.question || '',
+      };
+    }
+    return {
+      label: `Bank Lokal #${idx + 1}: ${String(entry || '').slice(0, 58)}...`,
+      topic: 'Bank soal lokal',
+      question: String(entry || ''),
+    };
+  }
+
+  function populateLocalSelect() {
+    const sel = $('wrLocalSelect');
+    if (!sel) return;
+    const Q = getLocalBank();
+    const part = $('wrPart').value;
+    const arr = (Q.writing || {})[part] || [];
+    const opts = ['<option value="random">Acak dari Bank Soal Lokal / Tersimpan</option>'];
+    arr.forEach((entry, idx) => {
+      const item = normalizeLocalWrItem(entry, idx);
+      opts.push(`<option value="${idx}">${esc(item.label)}</option>`);
+    });
+    sel.innerHTML = opts.join('');
+  }
+
+  function updateWrSourceUi() {
+    const src = $('wrSource')?.value || 'ai';
+    if ($('wrLocalBox')) $('wrLocalBox').hidden = src !== 'local';
+    if ($('wrCustomBox')) $('wrCustomBox').hidden = src !== 'custom';
+    if (src === 'local') populateLocalSelect();
+  }
+
+  function wrPickLocal(note, explicitIndex = null) {
     if (wrMode !== 'sim') return;
     const Q = getLocalBank();
     const part = $('wrPart').value;
     const arr = (Q.writing || {})[part] || [];
-    wrCur = arr[Math.floor(Math.random() * arr.length)] || '';
-    wrCurTopic = 'Bank soal lokal';
+    const idx =
+      explicitIndex !== null && explicitIndex !== 'random' && Number.isFinite(Number(explicitIndex))
+        ? Number(explicitIndex)
+        : Math.floor(Math.random() * arr.length);
+    const chosen = normalizeLocalWrItem(arr[idx] || '', idx);
+    wrCur = chosen.question;
+    wrCurTopic = chosen.topic;
     wrVisual = null;
     wrSourceLabel = '';
     wrGroundingSources = [];
@@ -128,7 +176,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
     $('wrVisual').hidden = true;
     $('wrVisual').innerHTML = '';
     $('wrUploadBox').hidden = part !== 'Task 1';
-    $('wrMeta').textContent = note || 'Sumber: Bank soal lokal';
+    $('wrMeta').textContent = note || `Sumber: ${wrCurTopic}`;
     clearWrImage();
     resetForNewAttempt();
   }
@@ -394,18 +442,78 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
   };
   $('wrModePractice').onclick = () => setMode('practice');
   $('wrAns').oninput = wrWc;
-  $('wrGen').onclick = wrPickAI;
-  $('wrRnd').onclick = () => wrPickLocal();
+  $('wrGen').onclick = () => {
+    if ($('wrSource')) $('wrSource').value = 'ai';
+    updateWrSourceUi();
+    wrPickAI();
+  };
+  $('wrRnd').onclick = () => {
+    if ($('wrSource')) $('wrSource').value = 'local';
+    updateWrSourceUi();
+    wrPickLocal(null, $('wrLocalSelect')?.value || 'random');
+  };
+  if ($('wrSource')) {
+    $('wrSource').onchange = () => {
+      updateWrSourceUi();
+      const src = $('wrSource').value;
+      if (src === 'local') wrPickLocal(null, $('wrLocalSelect')?.value || 'random');
+      else if (src === 'ai') wrPickAI();
+    };
+  }
+  if ($('wrLocalSelect')) {
+    $('wrLocalSelect').onchange = () => wrPickLocal(null, $('wrLocalSelect').value);
+  }
+  if ($('wrUseCustom')) {
+    $('wrUseCustom').onclick = async () => {
+      const part = $('wrPart').value;
+      const promptText = ($('wrCustomPrompt')?.value || '').trim();
+      if (!promptText) {
+        alert('Tempel teks soal Writing terlebih dahulu.');
+        return;
+      }
+      const label = ($('wrCustomLabel')?.value || '').trim() || 'Soal Asli / Cambridge';
+      if ($('wrCustomSave')?.checked) {
+        try {
+          const res = await api.saveCustomQuestion({
+            type: 'writing',
+            part,
+            source: label,
+            topic: label,
+            question: promptText,
+          });
+          if (res?.questions) {
+            onLocalBankUpdated(res.questions);
+            populateLocalSelect();
+          }
+        } catch {}
+      }
+      wrCur = promptText;
+      wrCurTopic = label;
+      wrVisual = null;
+      wrSourceLabel = label;
+      wrGroundingSources = [];
+      $('wrQ').textContent = wrCur;
+      $('wrVisual').hidden = true;
+      $('wrVisual').innerHTML = '';
+      $('wrUploadBox').hidden = part !== 'Task 1';
+      $('wrMeta').textContent = `Sumber: ${label} · Soal Input Sendiri`;
+      resetForNewAttempt();
+    };
+  }
   $('wrPart').onchange = () => {
     syncRoute();
-    wrPickAI();
+    updateWrSourceUi();
+    const src = $('wrSource')?.value || 'ai';
+    if (src === 'local') wrPickLocal(null, $('wrLocalSelect')?.value || 'random');
+    else if (src === 'ai') wrPickAI();
   };
   $('wrTopic').onchange = () => {
     syncRoute();
-    wrPickAI();
+    if (($('wrSource')?.value || 'ai') === 'ai') wrPickAI();
   };
   $('wrTargetBand').onchange = syncRoute;
   $('wrGo').onclick = () => submitWriting({ autoSubmitted: false });
+  updateWrSourceUi();
 
   function loadFromHistory(item) {
     setMode('sim', { updateRoute: false });

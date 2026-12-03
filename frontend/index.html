@@ -66,6 +66,33 @@
               <option value="8.5">Target Band 8.5 (Sangat Ketat)</option>
             </select>
           </div>
+          <div class="opt full">
+            <label for="spSource">Sumber Soal</label>
+            <select id="spSource">
+              <option value="ai">Soal AI Generate (Gaya IELTS Resmi)</option>
+              <option value="local">Bank Soal Lokal / Koleksi Tersimpan</option>
+              <option value="custom">Input Soal Asli Sendiri (Cambridge / Past IELTS)</option>
+            </select>
+          </div>
+        </div>
+        <div id="spCustomBox" class="prefs" hidden>
+          <div class="opt">
+            <label for="spCustomLabel">Label Sumber / Buku (Opsional)</label>
+            <input id="spCustomLabel" type="text" placeholder="Contoh: Cambridge IELTS 21 · Test 2">
+          </div>
+          <div id="spCustomP1Wrap" class="opt">
+            <label for="spCustomP1">Part 1 — Pertanyaan (1 baris per pertanyaan, atau isi semua part di bawah)</label>
+            <textarea id="spCustomP1" style="min-height:74px" placeholder="What do you do for work or study?&#10;Do you enjoy it? Why?&#10;..."></textarea>
+          </div>
+          <div id="spCustomP2Wrap" class="opt">
+            <label for="spCustomP2">Part 2 — Cue Card</label>
+            <textarea id="spCustomP2" style="min-height:74px" placeholder="Describe ...&#10;You should say: ..."></textarea>
+          </div>
+          <div id="spCustomP3Wrap" class="opt">
+            <label for="spCustomP3">Part 3 — Pertanyaan Diskusi (1 baris per pertanyaan)</label>
+            <textarea id="spCustomP3" style="min-height:74px" placeholder="Why do some people...?&#10;How has ... changed?"></textarea>
+          </div>
+          <label class="chk"><input type="checkbox" id="spCustomSave" checked> Simpan soal ini ke Bank Soal Lokal agar bisa dipakai ulang</label>
         </div>
         <div class="prefs">
           <label class="chk"><input type="checkbox" id="spAutoRec" checked> Otomatis rekam mikrofon saat pertanyaan muncul (izin diminta sekali di awal)</label>
@@ -130,6 +157,11 @@
         <div class="card">
           <div class="row-between">
             <div class="row">
+              <select id="wrSource">
+                <option value="ai">Sumber: AI Generate</option>
+                <option value="local">Sumber: Bank Lokal / Tersimpan</option>
+                <option value="custom">Sumber: Input Soal Asli (Cambridge)</option>
+              </select>
               <select id="wrPart"><option>Task 1</option><option>Task 2</option></select>
               <select id="wrTopic"><option value="random">Topik: Acak</option></select>
               <select id="wrTargetBand" title="Target Band Opsional">
@@ -145,6 +177,23 @@
               <button id="wrRnd" type="button">Soal Lokal</button>
             </div>
             <div class="tbox" style="padding:6px 12px"><div class="lbl">Sisa Waktu</div><div class="big" id="wrTm" style="font-size:18px">20:00</div></div>
+          </div>
+          <div id="wrLocalBox" class="row" style="margin-top:10px" hidden>
+            <select id="wrLocalSelect" style="flex:1;min-width:220px"></select>
+          </div>
+          <div id="wrCustomBox" class="prefs" style="margin-top:10px" hidden>
+            <div class="opt">
+              <label for="wrCustomLabel">Label Sumber / Buku (Opsional)</label>
+              <input id="wrCustomLabel" type="text" placeholder="Contoh: Cambridge IELTS 21 · Test 2">
+            </div>
+            <div class="opt">
+              <label for="wrCustomPrompt">Teks Soal Asli (Cambridge / Past IELTS)</label>
+              <textarea id="wrCustomPrompt" style="min-height:86px" placeholder="Tempel teks soal Writing Task 1 atau Task 2 di sini (untuk Task 1, Anda juga bisa upload gambar grafiknya di bawah)..."></textarea>
+            </div>
+            <div class="row-between">
+              <label class="chk"><input type="checkbox" id="wrCustomSave" checked> Simpan ke Bank Soal Lokal</label>
+              <button type="button" class="p" id="wrUseCustom">Gunakan Soal Ini</button>
+            </div>
           </div>
           <div class="row" style="margin-top:10px"><span class="pill" id="wrMeta">Menyiapkan soal...</span></div>
           <p class="q" id="wrQ"></p>

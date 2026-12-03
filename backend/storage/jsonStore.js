@@ -19,6 +19,30 @@ function readQuestionsRaw() {
   return fs.readFileSync(config.questionsFile, 'utf8');
 }
 
+function saveCustomQuestion({ type, part, source = '', topic = '', question = '', questions = [] }) {
+  const data = readJson(config.questionsFile, { speaking: {}, writing: {} });
+  if (!data[type]) data[type] = {};
+  if (!Array.isArray(data[type][part])) data[type][part] = [];
+
+  const cleanSource = String(source || '').trim() || 'Soal Asli / Custom';
+  const cleanTopic = String(topic || '').trim() || cleanSource;
+
+  if (type === 'speaking' && (part === 'Part 1' || part === 'Part 3')) {
+    const cleanQs = (Array.isArray(questions) ? questions : [question])
+      .map((q) => String(q || '').trim())
+      .filter(Boolean);
+    if (!cleanQs.length) return data;
+    data[type][part].unshift({ source: cleanSource, topic: cleanTopic, questions: cleanQs });
+  } else {
+    const cleanQ = String(question || (Array.isArray(questions) ? questions[0] : '') || '').trim();
+    if (!cleanQ) return data;
+    data[type][part].unshift({ source: cleanSource, topic: cleanTopic, question: cleanQ });
+  }
+
+  writeJson(config.questionsFile, data);
+  return data;
+}
+
 function readHistory() {
   const data = readJson(config.historyFile, []);
   return Array.isArray(data) ? data : [];
@@ -38,6 +62,7 @@ function deleteHistoryById(id) {
 
 module.exports = {
   readQuestionsRaw,
+  saveCustomQuestion,
   readHistory,
   prependHistory,
   deleteHistoryById,

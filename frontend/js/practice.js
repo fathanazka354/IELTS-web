@@ -11,12 +11,18 @@ export function createPracticeController({
   container,
   getTopics,
   getLocalBank,
+  onLocalBankUpdated = () => {},
   onSyncRoute = () => {},
 }) {
   const isWriting = type === 'writing';
 
   const st = {
     step: 0, // 0: setup, 1: brainstorm, 2: framework+options, 3: section builder, 4: final report
+    sourceMode: 'ai', // 'ai' | 'local' | 'custom'
+    localIndex: 'random',
+    customLabel: '',
+    customPrompt: '',
+    customSave: true,
     part: isWriting ? 'Task 1' : 'Part 1',
     topic: 'random',
     targetBand: '',
@@ -110,13 +116,36 @@ export function createPracticeController({
       .join('')}</div>`;
   }
 
+  function getLocalItemsForPart() {
+    const Q = getLocalBank() || {};
+    const list = (isWriting ? Q.writing?.[st.part] : Q.speaking?.[st.part]) || [];
+    return list.map((item, idx) => {
+      if (item && typeof item === 'object') {
+        const text = Array.isArray(item.questions) ? item.questions[0] || '' : item.question || '';
+        const src = item.source || item.topic || `Saved #${idx + 1}`;
+        return { idx, label: `${src}: ${text.slice(0, 56)}...`, topic: src, text };
+      }
+      const str = String(item || '');
+      return { idx, label: `Local #${idx + 1}: ${str.slice(0, 56)}...`, topic: 'Local Prompt Bank', text: str };
+    });
+  }
+
   function setupCardHtml() {
     const parts = isWriting ? ['Task 1', 'Task 2'] : ['Part 1', 'Part 2', 'Part 3'];
     const topics = getTopics() || [];
+    const localItems = getLocalItemsForPart();
     return `<div class="card no-print">
       <h2 class="card-title">Guided Practice — ${isWriting ? 'Academic Writing' : 'IELTS Speaking'}</h2>
       <p class="m" style="margin:0 0 12px">Step-by-step coaching flow: Brainstorming → Coach Feedback &amp; Strategy Options → Section Framework &amp; Formulas → Build Answer Section by Section to Target Band → Delivery Advice &amp; Academic Reading.</p>
       <div class="form-grid">
+        <div class="opt">
+          <label for="prSource_${type}">Question Source</label>
+          <select id="prSource_${type}">
+            <option value="ai" ${st.sourceMode === 'ai' ? 'selected' : ''}>AI Generate (IELTS-Style)</option>
+            <option value="local" ${st.sourceMode === 'local' ? 'selected' : ''}>Local / Saved Prompt Bank</option>
+            <option value="custom" ${st.sourceMode === 'custom' ? 'selected' : ''}>Paste Official / Cambridge Prompt</option>
+          </select>
+        </div>
         <div class="opt">
           <label for="prPart_${type}">${isWriting ? 'Writing Task' : 'Speaking Part'}</label>
           <select id="prPart_${type}">
@@ -129,7 +158,7 @@ export function createPracticeController({
             ${BAND_OPTIONS.map((b) => `<option value="${esc(b)}" ${st.targetBand === b ? 'selected' : ''}>${b ? `Target Band ${b} (Strict Check)` : 'General Standard (No Specific Target)'}</option>`).join('')}
           </select>
         </div>
-        <div class="opt full">
+        <div class="opt">
           <label for="prTopic_${type}">Practice Topic</label>
           <select id="prTopic_${type}">
             <option value="random" ${st.topic === 'random' ? 'selected' : ''}>Topic: Random</option>
@@ -137,6 +166,32 @@ export function createPracticeController({
           </select>
         </div>
       </div>
+      ${
+        st.sourceMode === 'local'
+          ? `<div class="opt" style="margin-bottom:10px">
+              <label for="prLocalSel_${type}">Select from Local / Saved Bank</label>
+              <select id="prLocalSel_${type}">
+                <option value="random" ${st.localIndex === 'random' ? 'selected' : ''}>Random from Local Bank</option>
+                ${localItems.map((it) => `<option value="${it.idx}" ${String(st.localIndex) === String(it.idx) ? 'selected' : ''}>${esc(it.label)}</option>`).join('')}
+              </select>
+            </div>`
+          : ''
+      }
+      ${
+        st.sourceMode === 'custom'
+          ? `<div class="prefs" style="margin-bottom:10px">
+              <div class="opt">
+                <label for="prCustomLbl_${type}">Source Label (e.g. Cambridge IELTS 21 · Test 2)</label>
+                <input id="prCustomLbl_${type}" type="text" value="${esc(st.customLabel)}" placeholder="e.g. Cambridge IELTS 21 · Test 2">
+              </div>
+              <div class="opt">
+                <label for="prCustomTxt_${type}">Official / Cambridge Prompt Text</label>
+                <textarea id="prCustomTxt_${type}" style="min-height:80px" placeholder="Paste the exact IELTS question prompt here...">${esc(st.customPrompt)}</textarea>
+              </div>
+              <label class="chk"><input type="checkbox" id="prCustomSave_${type}" ${st.customSave ? 'checked' : ''}> Save to Local Prompt Bank for future reuse</label>
+            </div>`
+          : ''
+      }
       ${
         isWriting && st.part === 'Task 1'
           ? `<div class="row" style="margin-bottom:10px">
@@ -147,8 +202,14 @@ export function createPracticeController({
           : ''
       }
       <div class="row">
-        <button type="button" class="p" data-pr-action="gen_ai" ${st.busy ? 'disabled' : ''}>${st.question ? 'Generate New Prompt (AI)' : 'Start with AI Prompt'}</button>
-        <button type="button" data-pr-action="gen_local" ${st.busy ? 'disabled' : ''}>Use Local Prompt</button>
+        ${
+          st.sourceMode === 'custom'
+            ? `<button type="button" class="p" data-pr-action="use_custom" ${st.busy ? 'disabled' : ''}>Use This Official Prompt</button>`
+            : st.sourceMode === 'local'
+              ? `<button type="button" class="p" data-pr-action="gen_local" ${st.busy ? 'disabled' : ''}>Load Selected / Local Prompt</button>`
+              : `<button type="button" class="p" data-pr-action="gen_ai" ${st.busy ? 'disabled' : ''}>${st.question ? 'Generate New Prompt (AI)' : 'Start with AI Prompt'}</button>
+                 <button type="button" data-pr-action="gen_local" ${st.busy ? 'disabled' : ''}>Use Local Prompt</button>`
+        }
       </div>
     </div>`;
   }
@@ -358,22 +419,17 @@ export function createPracticeController({
     render();
     try {
       if (useLocal) {
-        const Q = getLocalBank();
-        if (isWriting) {
-          const arr = Q.writing?.[st.part] || [];
-          st.question = arr[Math.floor(Math.random() * arr.length)] || 'Some people think governments should invest more in public services. Discuss both views and give your opinion.';
-          st.actualTopic = 'Local Prompt Bank';
-        } else {
-          const list = Q.speaking?.[st.part] || [];
-          const picked = list[Math.floor(Math.random() * list.length)];
-          if (picked && typeof picked === 'object' && Array.isArray(picked.questions)) {
-            st.actualTopic = picked.topic || 'Local Prompt Bank';
-            st.question = picked.questions[0] || '';
-          } else {
-            st.actualTopic = 'Local Prompt Bank';
-            st.question = String(picked || 'What do you enjoy doing in your free time and why?');
-          }
-        }
+        const items = getLocalItemsForPart();
+        const picked =
+          st.localIndex !== 'random' && items[Number(st.localIndex)]
+            ? items[Number(st.localIndex)]
+            : items[Math.floor(Math.random() * items.length)];
+        st.question =
+          picked?.text ||
+          (isWriting
+            ? 'Some people think governments should invest more in public services. Discuss both views and give your opinion.'
+            : 'What do you enjoy doing in your free time and why?');
+        st.actualTopic = picked?.topic || 'Local Prompt Bank';
         st.visual = null;
         st.sourceLabel = '';
         st.groundingSources = [];
@@ -561,13 +617,71 @@ export function createPracticeController({
     }
   }
 
+  async function useCustomPrompt() {
+    const lblEl = container.querySelector(`#prCustomLbl_${type}`);
+    const txtEl = container.querySelector(`#prCustomTxt_${type}`);
+    const saveEl = container.querySelector(`#prCustomSave_${type}`);
+    st.customLabel = lblEl ? lblEl.value.trim() : st.customLabel;
+    st.customPrompt = txtEl ? txtEl.value.trim() : st.customPrompt;
+    st.customSave = saveEl ? saveEl.checked : st.customSave;
+
+    if (!st.customPrompt) {
+      st.error = 'Please paste or enter an IELTS prompt before continuing.';
+      render();
+      return;
+    }
+
+    const label = st.customLabel || 'Official / Cambridge Prompt';
+    const splitLines = st.customPrompt
+      .split(/\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const useMultiLines = !isWriting && (st.part === 'Part 1' || st.part === 'Part 3') && splitLines.length > 1;
+    if (st.customSave) {
+      try {
+        const res = await api.saveCustomQuestion({
+          type,
+          part: st.part,
+          source: label,
+          topic: label,
+          question: useMultiLines ? splitLines[0] : st.customPrompt,
+          questions: useMultiLines ? splitLines : [st.customPrompt],
+        });
+        if (res?.questions) onLocalBankUpdated(res.questions);
+      } catch {}
+    }
+
+    st.question = useMultiLines ? splitLines[0] : st.customPrompt;
+    st.actualTopic = label;
+    st.visual = null;
+    st.sourceLabel = label;
+    st.groundingSources = [];
+    resetPracticeProgress({ keepPrompt: true });
+    render();
+  }
+
   function bindEvents() {
+    const srcEl = container.querySelector(`#prSource_${type}`);
     const partEl = container.querySelector(`#prPart_${type}`);
     const bandEl = container.querySelector(`#prBand_${type}`);
     const topicEl = container.querySelector(`#prTopic_${type}`);
+    const localSelEl = container.querySelector(`#prLocalSel_${type}`);
+    if (srcEl) {
+      srcEl.onchange = () => {
+        st.sourceMode = srcEl.value;
+        st.error = '';
+        render();
+      };
+    }
+    if (localSelEl) {
+      localSelEl.onchange = () => {
+        st.localIndex = localSelEl.value;
+      };
+    }
     if (partEl) {
       partEl.onchange = () => {
         st.part = partEl.value;
+        st.localIndex = 'random';
         onSyncRoute();
         render();
       };
@@ -649,6 +763,7 @@ export function createPracticeController({
       btn.onclick = () => {
         if (act === 'gen_ai') generatePrompt(false);
         else if (act === 'gen_local') generatePrompt(true);
+        else if (act === 'use_custom') useCustomPrompt();
         else if (act === 'new_prompt') {
           resetPracticeProgress({ keepPrompt: false });
           render();

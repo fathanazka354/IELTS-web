@@ -17,6 +17,7 @@ function postJson(url, body) {
 
 export const api = {
   getQuestions: () => requestJson('/api/questions'),
+  saveCustomQuestion: (payload) => postJson('/api/questions/custom', payload),
   getTopics: () => requestJson('/api/topics'),
   generateQuestion: (payload) => postJson('/api/questions/generate', payload),
   generateQuestionFromImage: (payload) => postJson('/api/questions/from-image', payload),

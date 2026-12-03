@@ -13,13 +13,19 @@ export const PART_CFG = {
 
 const MIN_NEXT_Q_SEC = 15;
 
-export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, getTopicsList = () => []) {
+export function createSpeakingModule(
+  getLocalBank,
+  onRouteChange = () => {},
+  getTopicsList = () => [],
+  onLocalBankUpdated = () => {}
+) {
   let spMode = 'sim';
   const practice = createPracticeController({
     type: 'speaking',
     container: $('spPractice'),
     getTopics: getTopicsList,
     getLocalBank,
+    onLocalBankUpdated,
     onSyncRoute: () => syncRoute(),
   });
   const sp = {
@@ -157,7 +163,8 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
     for (const item of rawList || []) {
       if (item && typeof item === 'object' && Array.isArray(item.questions)) {
         const qs = item.questions.map((q) => String(q || '').trim()).filter(Boolean);
-        if (qs.length) frames.push({ topic: item.topic || fallbackLabel, questions: qs });
+        const lbl = item.source && item.topic && item.source !== item.topic ? `${item.source} — ${item.topic}` : item.topic || item.source || fallbackLabel;
+        if (qs.length) frames.push({ topic: lbl, questions: qs });
       } else {
         const parts = splitQ(item);
         if (parts.length >= 3) frames.push({ topic: fallbackLabel, questions: parts });
@@ -185,7 +192,9 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
     const Q = getLocalBank();
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)] || '';
     const p1List = normalizeLocalFrames(Q.speaking?.['Part 1'], 'Bank Lokal Part 1', selectedTopic);
-    const p2 = pick(Q.speaking?.['Part 2'] || []);
+    const rawP2 = pick(Q.speaking?.['Part 2'] || []);
+    const p2Text = typeof rawP2 === 'object' ? rawP2.question || '' : String(rawP2 || '');
+    const p2Topic = typeof rawP2 === 'object' ? rawP2.source || rawP2.topic || 'Cue Card Lokal' : 'Cue Card Lokal';
     const p3List = normalizeLocalFrames(Q.speaking?.['Part 3'], 'Bank Lokal Part 3', selectedTopic);
 
     return {
@@ -197,7 +206,7 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
             ? p1List
             : [{ topic: 'Work & Everyday Life', questions: ['What do you do for work or study?', 'Do you enjoy it? Why?', 'What part of your daily routine do you enjoy most?'] }],
         },
-        'Part 2': { topic: 'Bank soal lokal', frames: [{ topic: 'Cue Card Lokal', questions: [p2] }] },
+        'Part 2': { topic: p2Topic, frames: [{ topic: p2Topic, questions: [p2Text] }] },
         'Part 3': {
           topic: 'Bank soal lokal',
           frames: p3List.length
@@ -581,9 +590,54 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function updateSourceUi() {
+    const src = $('spSource')?.value || 'ai';
+    const scope = $('spScope')?.value || 'full';
+    if ($('spCustomBox')) $('spCustomBox').hidden = src !== 'custom';
+    if ($('spCustomP1Wrap')) $('spCustomP1Wrap').hidden = scope !== 'full' && scope !== 'Part 1';
+    if ($('spCustomP2Wrap')) $('spCustomP2Wrap').hidden = scope !== 'full' && scope !== 'Part 2';
+    if ($('spCustomP3Wrap')) $('spCustomP3Wrap').hidden = scope !== 'full' && scope !== 'Part 3';
+  }
+
+  async function buildCustomSpeakingPack(scope) {
+    const label = $('spCustomLabel')?.value.trim() || 'Soal Asli / Cambridge';
+    const parseLines = (txt) =>
+      String(txt || '')
+        .split(/\n+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+    const p1Qs = parseLines($('spCustomP1')?.value);
+    const p2Q = ($('spCustomP2')?.value || '').trim();
+    const p3Qs = parseLines($('spCustomP3')?.value);
+
+    const needP1 = scope === 'full' || scope === 'Part 1';
+    const needP2 = scope === 'full' || scope === 'Part 2';
+    const needP3 = scope === 'full' || scope === 'Part 3';
+
+    if ((needP1 && !p1Qs.length) || (needP2 && !p2Q) || (needP3 && !p3Qs.length)) {
+      throw new Error('Lengkapi pertanyaan pada bagian Speaking yang dipilih terlebih dahulu.');
+    }
+
+    if ($('spCustomSave')?.checked) {
+      let latestBank = null;
+      if (needP1) latestBank = (await api.saveCustomQuestion({ type: 'speaking', part: 'Part 1', source: label, topic: label, questions: p1Qs })).questions;
+      if (needP2) latestBank = (await api.saveCustomQuestion({ type: 'speaking', part: 'Part 2', source: label, topic: label, question: p2Q })).questions;
+      if (needP3) latestBank = (await api.saveCustomQuestion({ type: 'speaking', part: 'Part 3', source: label, topic: label, questions: p3Qs })).questions;
+      if (latestBank) onLocalBankUpdated(latestBank);
+    }
+
+    const parts = {};
+    if (needP1) parts['Part 1'] = { topic: label, frames: [{ topic: label, questions: p1Qs }], questions: p1Qs };
+    if (needP2) parts['Part 2'] = { topic: label, frames: [{ topic: label, questions: [p2Q] }], questions: [p2Q] };
+    if (needP3) parts['Part 3'] = { topic: label, frames: [{ topic: label, questions: p3Qs }], questions: p3Qs };
+    return { source: 'custom', parts };
+  }
+
   $('spStart').onclick = async () => {
     if (spMode !== 'sim') return;
     const scope = $('spScope').value;
+    const sourceMode = $('spSource')?.value || 'ai';
     sp.evalMode = $('spEvalMode').value;
     sp.autoRec = $('spAutoRec').checked;
     sp.useTts = $('spTts').checked;
@@ -598,6 +652,16 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
     $('spStart').disabled = true;
     $('spSetupSt').textContent = 'Meminta izin mikrofon & menyiapkan soal examiner...';
 
+    if (sourceMode === 'custom') {
+      try {
+        sp.pack = await buildCustomSpeakingPack(scope);
+      } catch (e) {
+        $('spSetupSt').textContent = e.message;
+        $('spStart').disabled = false;
+        return;
+      }
+    }
+
     try {
       if (sp.autoRec) await ensureMic();
     } catch {
@@ -605,17 +669,21 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
       $('spSetupSt').textContent = 'Mikrofon tidak diizinkan (mode ketik teks aktif). Memuat soal...';
     }
 
-    try {
-      if (scope === 'full') {
-        sp.pack = await api.generateSpeakingSession({ topic: $('spTopic').value });
-      } else {
-        const j = await api.generateQuestion({ type: 'speaking', part: scope, topic: $('spTopic').value });
-        const frames = j.frames?.length ? j.frames : [{ topic: j.topic, questions: j.questions }];
-        sp.pack = { parts: { [scope]: { topic: j.topic, frames, questions: j.questions } } };
-      }
-    } catch (e) {
+    if (sourceMode === 'local') {
       sp.pack = localSpeakingPack($('spTopic').value);
-      $('spSetupSt').textContent = `Memakai soal lokal (${e.message})`;
+    } else if (sourceMode === 'ai') {
+      try {
+        if (scope === 'full') {
+          sp.pack = await api.generateSpeakingSession({ topic: $('spTopic').value });
+        } else {
+          const j = await api.generateQuestion({ type: 'speaking', part: scope, topic: $('spTopic').value });
+          const frames = j.frames?.length ? j.frames : [{ topic: j.topic, questions: j.questions }];
+          sp.pack = { parts: { [scope]: { topic: j.topic, frames, questions: j.questions } } };
+        }
+      } catch (e) {
+        sp.pack = localSpeakingPack($('spTopic').value);
+        $('spSetupSt').textContent = `Memakai soal lokal (${e.message})`;
+      }
     }
 
     if (spMode !== 'sim') {
@@ -716,10 +784,15 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
 
   $('spModeSim').onclick = () => setMode('sim');
   $('spModePractice').onclick = () => setMode('practice');
-  $('spScope').onchange = syncRoute;
+  $('spScope').onchange = () => {
+    updateSourceUi();
+    syncRoute();
+  };
+  if ($('spSource')) $('spSource').onchange = updateSourceUi;
   $('spEvalMode').onchange = syncRoute;
   $('spTopic').onchange = syncRoute;
   $('spTargetBand').onchange = syncRoute;
+  updateSourceUi();
 
   async function startFromHistory(pack, partsOrder) {
     setMode('sim', { updateRoute: false });

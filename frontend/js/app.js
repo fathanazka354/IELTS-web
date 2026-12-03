@@ -9,15 +9,23 @@ import { navigateRoute, parseRoute } from './router.js';
 let localQuestions = {};
 let allTopics = [];
 
+const updateLocalQuestions = (nextBank) => {
+  if (nextBank && typeof nextBank === 'object') {
+    localQuestions = nextBank;
+  }
+};
+
 const speaking = createSpeakingModule(
   () => localQuestions,
   navigateRoute,
-  () => allTopics
+  () => allTopics,
+  updateLocalQuestions
 );
 const writing = createWritingModule(
   () => localQuestions,
   navigateRoute,
-  () => allTopics
+  () => allTopics,
+  updateLocalQuestions
 );
 const history = createHistoryModule(handleRetestFromHistory, navigateRoute);
 

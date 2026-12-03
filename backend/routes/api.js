@@ -1,6 +1,6 @@
 const { config, getActiveModel } = require('../config/env');
 const { IELTS_TOPICS } = require('../constants/ielts');
-const { readQuestionsRaw, readHistory, deleteHistoryById } = require('../storage/jsonStore');
+const { readQuestionsRaw, saveCustomQuestion, readHistory, deleteHistoryById } = require('../storage/jsonStore');
 const { createApiError } = require('../services/aiClient');
 const { generateQuestion, generateSpeakingSession, generateQuestionFromImage } = require('../services/questionService');
 const { reviewSingle, reviewSpeakingPart, summarizeFullSpeaking } = require('../services/reviewService');
@@ -33,6 +33,14 @@ async function handleApiRequest(req, res, pathname) {
   }
   if (pathname === '/api/questions' && req.method === 'GET') {
     return sendJson(res, 200, readQuestionsRaw());
+  }
+  if (pathname === '/api/questions/custom' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    if (!['speaking', 'writing'].includes(payload?.type) || !payload?.part) {
+      throw createApiError(400, 'Tipe atau part soal tidak valid.');
+    }
+    const updated = saveCustomQuestion(payload);
+    return sendJson(res, 200, { ok: true, questions: updated });
   }
   if (pathname === '/api/topics' && req.method === 'GET') {
     return sendJson(res, 200, { topics: IELTS_TOPICS });
