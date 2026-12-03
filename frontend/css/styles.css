@@ -260,6 +260,34 @@ audio { width: 100%; margin-top: 10px; height: 38px; }
 .ext-link { color: var(--p); font-weight: 600; text-decoration: underline; }
 code { background: var(--c2); padding: 2px 5px; border-radius: 4px; font-size: 13px; }
 
+/* Writing Categories & Interactive Games */
+.gm-stats { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.gm-games-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.gm-cat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+.gm-cat-card { background: var(--c2); border: 1px solid var(--b-soft); border-radius: 8px; padding: 13px 14px; transition: border-color .15s; }
+.gm-cat-card.on, .gm-cat-card:hover { border-color: var(--p); }
+.gm-cat-title { font-weight: 700; font-size: 15px; color: var(--t); }
+.gm-puzzle-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 14px; margin-top: 14px; align-items: start; }
+.gm-prose-box { background: var(--c2); border: 1px solid var(--b-soft); border-radius: 8px; padding: 14px 16px; line-height: 1.9; font-size: 15px; }
+.gm-prose { margin: 0 0 12px; }
+.gm-prose:last-child { margin-bottom: 0; }
+.gm-blank { display: inline-flex; align-items: center; justify-content: center; min-width: 82px; padding: 2px 10px; margin: 0 3px; border-radius: 6px; border: 1.5px dashed var(--b); background: var(--c); color: var(--m); font-weight: 600; font-size: 13.5px; vertical-align: baseline; }
+.gm-blank.active { border-color: var(--p); background: var(--p-soft); color: var(--p); }
+.gm-blank.filled { border-style: solid; border-color: var(--p); background: var(--p-soft); color: var(--t); }
+.gm-blank.ok { border-color: var(--ok); background: rgba(21, 128, 61, .14); color: var(--ok); }
+.gm-blank.bad { border-color: var(--bad); background: rgba(185, 28, 28, .14); color: var(--bad); }
+.gm-bank { background: var(--c2); border: 1px solid var(--b-soft); border-radius: 8px; padding: 12px; position: sticky; top: 12px; }
+.gm-bank-list { display: flex; flex-direction: column; gap: 7px; }
+.gm-chip { text-align: left; padding: 7px 10px; border-radius: 6px; background: var(--c); border: 1px solid var(--b); font-weight: 600; font-size: 13.5px; cursor: grab; }
+.gm-chip.used { opacity: .35; cursor: not-allowed; text-decoration: line-through; }
+.gm-ord-card { background: var(--c2); border: 1px solid var(--b-soft); border-radius: 8px; padding: 12px 14px; margin: 8px 0; }
+
+@media (max-width: 720px) {
+  .gm-games-grid, .gm-cat-grid, .gm-puzzle-wrap { grid-template-columns: 1fr; }
+  .gm-bank { position: static; }
+  .gm-bank-list { flex-direction: row; flex-wrap: wrap; }
+}
+
 @media (max-width: 640px) {
   .form-grid, .timers, .rpt-cols, .hist-stats, .pr-stepper { grid-template-columns: 1fr; }
   .rpt-head { flex-direction: column; }

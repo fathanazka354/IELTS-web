@@ -4,6 +4,7 @@ import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
+import { createWritingGamesModule } from './writingGames.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
@@ -11,16 +12,35 @@ export function createWritingModule(
   getLocalBank,
   onRouteChange = () => {},
   getTopicsList = () => [],
-  onLocalBankUpdated = () => {}
+  onLocalBankUpdated = () => {},
+  getSubtypes = () => ({})
 ) {
   let wrMode = 'sim';
   const practice = createPracticeController({
     type: 'writing',
     container: $('wrPractice'),
     getTopics: getTopicsList,
+    getSubtypes,
     getLocalBank,
     onLocalBankUpdated,
     onSyncRoute: () => syncRoute(),
+  });
+  const games = createWritingGamesModule({
+    container: $('wrGames'),
+    getSubtypes,
+    getTopics: getTopicsList,
+    onLaunchCategory: ({ targetMode, part, subType }) => {
+      if (targetMode === 'practice') {
+        practice.setConfig({ part, subType });
+        setMode('practice');
+      } else {
+        setSelectIfValid($('wrPart'), part);
+        populateSubTypeSelect();
+        setSelectIfValid($('wrSubType'), subType);
+        setMode('sim');
+        wrPickAI();
+      }
+    },
   });
   let wrCur = '';
   let wrCurTopic = '';
@@ -136,6 +156,18 @@ export function createWritingModule(
     };
   }
 
+  function populateSubTypeSelect() {
+    const sel = $('wrSubType');
+    if (!sel) return;
+    const part = $('wrPart').value;
+    const list = (getSubtypes() || {})[part] || [];
+    const cur = sel.value;
+    sel.innerHTML =
+      '<option value="">Tipe: Acak / Semua</option>' +
+      list.map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join('');
+    setSelectIfValid(sel, cur);
+  }
+
   function populateLocalSelect() {
     const sel = $('wrLocalSelect');
     if (!sel) return;
@@ -194,7 +226,8 @@ export function createWritingModule(
     $('wrVisual').innerHTML = '';
 
     try {
-      const j = await api.generateQuestion({ type: 'writing', part, topic, avoidQuestion: wrCur });
+      const subType = $('wrSubType')?.value || undefined;
+      const j = await api.generateQuestion({ type: 'writing', part, topic, subType, avoidQuestion: wrCur });
       if (wrMode !== 'sim') return;
       wrCur = j.question;
       wrCurTopic = j.topic || topic;
@@ -381,17 +414,29 @@ export function createWritingModule(
   };
 
   function setMode(nextMode, { updateRoute = true } = {}) {
-    wrMode = nextMode === 'practice' ? 'practice' : 'sim';
+    wrMode = nextMode === 'practice' ? 'practice' : nextMode === 'games' ? 'games' : 'sim';
     $('wrModeSim').className = wrMode === 'sim' ? 'on' : '';
     $('wrModePractice').className = wrMode === 'practice' ? 'on' : '';
+    if ($('wrModeGames')) $('wrModeGames').className = wrMode === 'games' ? 'on' : '';
+
+    if ($('wrSubType') && $('wrSubType').options.length <= 1) populateSubTypeSelect();
     if (wrMode === 'practice') {
       wrStopT();
       $('wrWork').hidden = true;
       $('wrResultView').hidden = true;
+      if ($('wrGames')) $('wrGames').hidden = true;
       $('wrPractice').hidden = false;
       practice.render();
+    } else if (wrMode === 'games') {
+      wrStopT();
+      $('wrWork').hidden = true;
+      $('wrResultView').hidden = true;
+      $('wrPractice').hidden = true;
+      if ($('wrGames')) $('wrGames').hidden = false;
+      games.render();
     } else {
       $('wrPractice').hidden = true;
+      if ($('wrGames')) $('wrGames').hidden = true;
       if ($('wrResultView').innerHTML.trim()) $('wrResultView').hidden = false;
       else $('wrWork').hidden = false;
     }
@@ -399,19 +444,29 @@ export function createWritingModule(
   }
 
   function getRouteParams() {
+    if ($('wrSubType') && $('wrSubType').options.length <= 1) populateSubTypeSelect();
     if (wrMode === 'practice') {
       const cfg = practice.getConfig();
       return {
         mode: 'practice',
         band: cfg.targetBand || '',
         part: cfg.part || 'Task 1',
+        subType: cfg.subType || '',
         topic: cfg.topic || 'random',
+      };
+    }
+    if (wrMode === 'games') {
+      return {
+        mode: 'games',
+        part: $('wrPart').value || 'Task 1',
+        subType: $('wrSubType')?.value || '',
       };
     }
     return {
       mode: 'sim',
       band: $('wrTargetBand')?.value || '',
       part: $('wrPart').value || 'Task 1',
+      subType: $('wrSubType')?.value || '',
       topic: $('wrTopic').value || 'random',
     };
   }
@@ -420,11 +475,13 @@ export function createWritingModule(
     const prevPart = $('wrPart').value;
     const prevTopic = $('wrTopic').value;
     setSelectIfValid($('wrPart'), params.part || 'Task 1');
+    populateSubTypeSelect();
+    setSelectIfValid($('wrSubType'), params.subType || '');
     setSelectIfValid($('wrTopic'), params.topic || 'random');
     setSelectIfValid($('wrTargetBand'), params.band || '');
     if (params.mode === 'practice') {
       const part = ['Task 1', 'Task 2'].includes(params.part) ? params.part : 'Task 1';
-      practice.setConfig({ part, topic: params.topic || 'random', targetBand: params.band || '' });
+      practice.setConfig({ part, subType: params.subType || '', topic: params.topic || 'random', targetBand: params.band || '' });
     }
     setMode(params.mode || 'sim', { updateRoute: false });
     if (wrMode === 'sim' && reloadIfChanged && wrCur && (prevPart !== $('wrPart').value || prevTopic !== $('wrTopic').value)) {
@@ -441,6 +498,7 @@ export function createWritingModule(
     if (!wrCur) wrPickAI();
   };
   $('wrModePractice').onclick = () => setMode('practice');
+  if ($('wrModeGames')) $('wrModeGames').onclick = () => setMode('games');
   $('wrAns').oninput = wrWc;
   $('wrGen').onclick = () => {
     if ($('wrSource')) $('wrSource').value = 'ai';
@@ -501,18 +559,26 @@ export function createWritingModule(
     };
   }
   $('wrPart').onchange = () => {
+    populateSubTypeSelect();
     syncRoute();
     updateWrSourceUi();
     const src = $('wrSource')?.value || 'ai';
     if (src === 'local') wrPickLocal(null, $('wrLocalSelect')?.value || 'random');
     else if (src === 'ai') wrPickAI();
   };
+  if ($('wrSubType')) {
+    $('wrSubType').onchange = () => {
+      syncRoute();
+      if (($('wrSource')?.value || 'ai') === 'ai') wrPickAI();
+    };
+  }
   $('wrTopic').onchange = () => {
     syncRoute();
     if (($('wrSource')?.value || 'ai') === 'ai') wrPickAI();
   };
   $('wrTargetBand').onchange = syncRoute;
   $('wrGo').onclick = () => submitWriting({ autoSubmitted: false });
+  populateSubTypeSelect();
   updateWrSourceUi();
 
   function loadFromHistory(item) {
@@ -544,6 +610,7 @@ export function createWritingModule(
 
   return {
     ensureLoaded: () => {
+      if ($('wrSubType') && $('wrSubType').options.length <= 1) populateSubTypeSelect();
       if (wrMode !== 'sim') return;
       if (!wrCur) wrPickAI();
       else if (wrTimeExpired && !$('wrWork').hidden && !wrSubmitting) submitWriting({ autoSubmitted: true });

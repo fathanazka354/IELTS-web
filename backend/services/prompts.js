@@ -1,5 +1,5 @@
 const { config } = require('../config/env');
-const { CRITERIA, TASK1_CHART_TYPES } = require('../constants/ielts');
+const { CRITERIA, TASK1_CHART_TYPES, WRITING_SUBTYPES } = require('../constants/ielts');
 
 function buildTargetBandRule(targetBand) {
   if (!targetBand) return '';
@@ -137,7 +137,7 @@ function pickQuestionCount() {
   return Math.random() < 0.5 ? 3 : 4;
 }
 
-function buildQuestionPrompt({ type, part, topics, avoidQuestion }) {
+function buildQuestionPrompt({ type, part, topics, avoidQuestion, subType }) {
   const mainTopic = topics[0];
 
   if (type === 'speaking' && part === 'Part 1') {
@@ -165,29 +165,52 @@ Write all questions in natural British/International exam English.`;
   }
 
   if (type === 'writing' && part === 'Task 1') {
-    const chosenChart = TASK1_CHART_TYPES[Math.floor(Math.random() * TASK1_CHART_TYPES.length)];
+    const validCharts = new Set(TASK1_CHART_TYPES);
+    const chosenChart = validCharts.has(subType)
+      ? subType
+      : TASK1_CHART_TYPES[Math.floor(Math.random() * TASK1_CHART_TYPES.length)];
     const avoidNote = avoidQuestion ? `\nMake sure it is clearly different from:\n"""${avoidQuestion}"""` : '';
+
+    let visualSchemaGuide = '';
+    if (chosenChart === 'map') {
+      visualSchemaGuide = `- If visual.type is "map": include "title", "beforeLabel" (e.g. "Town Centre in 1995"), "afterLabel" (e.g. "Town Centre Today"), "beforeFeatures" (5-6 clear spatial/building descriptions), and "afterFeatures" (5-6 clear transformed spatial features), with empty "labels":[], "series":[], "steps":[].`;
+    } else if (chosenChart === 'mixed') {
+      visualSchemaGuide = `- If visual.type is "mixed": include "title" and "charts" (an array of 2 linked sub-charts, e.g. one "bar" or "line" and one "pie" or "table", each having "type", "title", "unit", "labels", "series"), with empty top-level "labels":[] and "series":[].`;
+    } else {
+      visualSchemaGuide = `- Put the chart/diagram structure in "visual":
+  - If visual.type is "line", "bar", or "table": include "title", "unit" (e.g. "%", "million tonnes"), "labels" (4-6 X-axis years/categories), and "series" (2-4 series with numeric "values" matching labels length).
+  - If visual.type is "pie": include "title", "unit" ("%"), "labels" (4-6 slices), and 1 series [{"name":"Share","values":[...]}] summing to ~100.
+  - If visual.type is "process": include "title" and "steps" (5-7 clear sequential stages as strings), with empty "labels":[] and "series":[].`;
+    }
+
+    const visualJson =
+      chosenChart === 'map'
+        ? `{"type":"map","title":"...","beforeLabel":"...","afterLabel":"...","beforeFeatures":[""],"afterFeatures":[""]}`
+        : chosenChart === 'mixed'
+          ? `{"type":"mixed","title":"...","charts":[{"type":"bar","title":"...","unit":"","labels":[],"series":[{"name":"","values":[]}]},{"type":"pie","title":"...","unit":"%","labels":[],"series":[{"name":"Share","values":[]}]}]}`
+          : `{"type":"${chosenChart}","title":"...","unit":"","labels":[],"series":[{"name":"","values":[]}],"steps":[]}`;
 
     return `You are an official IELTS Academic test writer.
 Create 1 realistic IELTS Academic Writing Task 1 task on topic "${mainTopic}" using a "${chosenChart}" visual.
-- Use Google Search (if available) to find real, verifiable public statistics from a trusted institution (e.g. Our World in Data, World Bank, IEA, UNESCO, WHO, OECD, UN, or official national statistics) related to "${mainTopic}".
+- Use Google Search (if available) to find real, verifiable public statistics from a trusted institution (e.g. Our World in Data, World Bank, IEA, UNESCO, WHO, OECD, UN, or official national statistics) related to "${mainTopic}" (for "map" or "process", create a realistic town/site redevelopment or natural/industrial process).
 - Put ONLY the clean IELTS prompt text in "question" (do NOT dump raw pipe-separated table text in "question"), ending with "Summarise the information by selecting and reporting the main features, and make comparisons where relevant."
-- Put the chart/diagram structure in "visual":
-  - If visual.type is "line", "bar", or "table": include "title", "unit" (e.g. "%", "million tonnes"), "labels" (4-6 X-axis years/categories), and "series" (2-4 series with numeric "values" matching labels length).
-  - If visual.type is "pie": include "title", "unit" ("%"), "labels" (4-6 slices), and 1 series [{"name":"Share","values":[...]}] summing to ~100.
-  - If visual.type is "process": include "title" and "steps" (5-7 clear sequential stages as strings), with empty "labels":[] and "series":[].
+${visualSchemaGuide}
 - Put the organization name & year in "sourceLabel" (e.g. "World Bank / Our World in Data (2023)").${avoidNote}
 
 Reply with ONLY valid JSON, no markdown:
-{"topic":"${mainTopic}","question":"...","sourceLabel":"...","visual":{"type":"${chosenChart}","title":"...","unit":"","labels":[],"series":[{"name":"","values":[]}],"steps":[]}}
+{"topic":"${mainTopic}","question":"...","sourceLabel":"...","visual":${visualJson}}
 Write in natural British/International exam English.`;
   }
+
+  const task2SubtypeGuide = (WRITING_SUBTYPES['Task 2'] || []).find((s) => s.id === subType);
+  const task2Instruction = task2SubtypeGuide
+    ? `Create 1 realistic IELTS Academic Writing Task 2 essay prompt specifically in the "${task2SubtypeGuide.label}" format (${task2SubtypeGuide.desc}).`
+    : 'Create 1 realistic IELTS Academic Writing Task 2 essay prompt using authentic IELTS phrasing (e.g. "To what extent do you agree or disagree?", "Discuss both views and give your own opinion.", or "What problems does this cause and what solutions can you suggest?").';
 
   const formatGuide = {
     'speaking:Part 2':
       'Create 1 realistic IELTS Speaking Part 2 Cue Card: start with "Describe ..." followed by "You should say:", 3 concise bullet points, and "and explain ...". Return it as a single-item array in "questions".',
-    'writing:Task 2':
-      'Create 1 realistic IELTS Academic Writing Task 2 essay prompt using authentic IELTS phrasing (e.g. "To what extent do you agree or disagree?", "Discuss both views and give your own opinion.", or "What problems does this cause and what solutions can you suggest?").',
+    'writing:Task 2': task2Instruction,
   };
 
   const guide = formatGuide[`${type}:${part}`] || `Create an authentic IELTS ${type} ${part} question.`;
@@ -236,6 +259,46 @@ Reply with ONLY valid JSON, no markdown:
 Write in natural British/International exam English.`;
 }
 
+function buildWritingGamePrompt({ part = 'Task 1', subType = '', topic = 'random', gameType = 'gap_fill' }) {
+  const categoryLabel = subType || (part === 'Task 1' ? 'process or chart' : 'opinion essay');
+
+  if (gameType === 'order_scramble') {
+    return `You are an IELTS Academic Writing teacher creating a Cohesion & Paragraph Ordering puzzle in English.
+Task: Writing ${part} | Focus: ${categoryLabel} | Topic: ${topic}
+1. Write a realistic short IELTS ${part} prompt ("question") and, if Task 1, a compact "visual" (line/bar/pie/table/process).
+2. Write a cohesive Band 8.5 model response split into 5-6 logical consecutive blocks ("items": [{"id":"b1","role":"Introduction / Step","text":"..."}]) in the CORRECT order.
+3. For each block, explain in "note" (English) why it belongs in that exact position (coherence, topic sentence, overview placement, or linking).
+
+Reply with ONLY valid JSON, no markdown:
+{"gameType":"order_scramble","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","title":"","question":"","visual":null,"items":[{"id":"b1","role":"","text":"","note":""}]}`;
+  }
+
+  if (gameType === 'upgrade_spot') {
+    return `You are an IELTS Academic Writing coach creating a "Spot & Upgrade Band 5.5 -> Band 8.5" mini-game in English.
+Task: Writing ${part} | Focus: ${categoryLabel} | Topic: ${topic}
+Create 4 short challenge rounds ("rounds"). Each round has:
+- "flawed_sentence": an English sentence containing a realistic Band 5.5-6.0 IELTS error (e.g. "despite of", wrong preposition, weak/informal collocation, tense error, or faulty Task 1 trend verb).
+- "options": 3 candidate rewrites (only 1 is Band 8.5 natural & grammatically accurate; 2 contain subtle traps).
+- "correct_index": 0, 1, or 2.
+- "formula": the exact grammar/collocation formula ("word X + word Y").
+- "explanation": clear English explanation of why the correct option works and why the traps fail.
+
+Reply with ONLY valid JSON, no markdown:
+{"gameType":"upgrade_spot","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","title":"","rounds":[{"flawed_sentence":"","options":["","",""],"correct_index":0,"formula":"","explanation":""}]}`;
+  }
+
+  return `You are an IELTS Academic Writing teacher creating an interactive "Complete the Band 8.5+ Model Answer" gap-fill puzzle (like IELTS Liz sequencing/linking exercises) in English.
+Task: Writing ${part} | Subtype: ${categoryLabel} | Topic: ${topic}
+1. Write a realistic IELTS ${part} prompt ("question"). If Task 1, include a clear "visual" object ("line", "bar", "pie", "table", or "process").
+2. Write a Band 8.5+ model answer ("segments") containing EXACTLY 6-8 blanks formatted strictly as {{0}}, {{1}}, {{2}}... inside the prose text (use \\n\\n between paragraphs).
+   - Blanks should test sequencing words, linking devices, prepositions, academic collocations, and verb forms (e.g., "Initially", "Overall", "Once", "where", "By contrast", "accounted for", "respectively").
+3. Provide "blanks": [{"index":0,"answer":"...","explanation":"why this word/phrase fits grammatically and cohesively (English)"}].
+4. Provide "distractors": 2 extra plausible English words/phrases that do NOT fit any blank.
+
+Reply with ONLY valid JSON, no markdown:
+{"gameType":"gap_fill","part":"${part}","subType":"${categoryLabel}","topic":"${topic}","title":"","question":"","visual":null,"text_with_blanks":"","blanks":[{"index":0,"answer":"","explanation":""}],"distractors":["",""]}`;
+}
+
 module.exports = {
   buildWritingReviewPrompt,
   buildReviewPrompt,
@@ -243,4 +306,5 @@ module.exports = {
   buildQuestionPrompt,
   buildSpeakingSessionPrompt,
   buildQuestionFromImagePrompt,
+  buildWritingGamePrompt,
 };

@@ -117,20 +117,35 @@ function renderCartesianSvg(type, labels, series) {
   return `<svg class="chart-svg" viewBox="0 0 ${W} ${H}">${grid}${axes}${shapes}${xLbls}</svg>${legend}`;
 }
 
-export function renderTask1Visual(visual, sourceLabel, groundingSources, uploadedDataUrl) {
-  if (uploadedDataUrl) {
-    return `<div class="chart-box"><div class="chart-title">Uploaded Task 1 Chart / Diagram</div><img src="${esc(uploadedDataUrl)}" class="wr-img-prev" alt="Task 1 chart"></div>`;
-  }
-  if (!visual || typeof visual !== 'object') return '';
-
+function renderSingleVisualBody(visual) {
   const type = (visual.type || 'table').toLowerCase();
   const labels = Array.isArray(visual.labels) ? visual.labels : [];
   const series = Array.isArray(visual.series) ? visual.series : [];
   const steps = Array.isArray(visual.steps) ? visual.steps : [];
-  let body = '';
 
+  if (type === 'map' && (Array.isArray(visual.beforeFeatures) || Array.isArray(visual.afterFeatures))) {
+    const beforeItems = (visual.beforeFeatures || []).map((f) => `<li>${esc(f)}</li>`).join('') || '<li>-</li>';
+    const afterItems = (visual.afterFeatures || []).map((f) => `<li>${esc(f)}</li>`).join('') || '<li>-</li>';
+    return `<div class="rpt-cols" style="margin-top:8px">
+      <div class="proc-step"><b>${esc(visual.beforeLabel || 'Before')}</b><ul class="rpt-list">${beforeItems}</ul></div>
+      <div class="proc-step"><b>${esc(visual.afterLabel || 'After')}</b><ul class="rpt-list">${afterItems}</ul></div>
+    </div>`;
+  }
+  if (type === 'mixed' && Array.isArray(visual.charts) && visual.charts.length) {
+    return visual.charts
+      .map((sub) => {
+        const subBody = renderSingleVisualBody(sub);
+        if (!subBody) return '';
+        return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--b-soft)">
+          ${sub.title ? `<div class="chart-title" style="font-size:13px">${esc(sub.title)}</div>` : ''}
+          ${sub.unit ? `<div class="chart-unit">Unit: ${esc(sub.unit)}</div>` : ''}
+          ${subBody}
+        </div>`;
+      })
+      .join('');
+  }
   if (type === 'process' && steps.length) {
-    body =
+    return (
       '<div class="proc-flow">' +
       steps
         .map(
@@ -138,12 +153,16 @@ export function renderTask1Visual(visual, sourceLabel, groundingSources, uploade
             `<div class="proc-step"><b>Stage ${i + 1}</b><div style="margin-top:2px">${esc(st)}</div></div>${i < steps.length - 1 ? '<span class="proc-arr">→</span>' : ''}`
         )
         .join('') +
-      '</div>';
-  } else if (type === 'pie' && labels.length && series[0]?.values?.length) {
-    body = renderPieSvg(labels, series[0].values.map(Number), visual.unit);
-  } else if ((type === 'line' || type === 'bar') && labels.length && series.length) {
-    body = renderCartesianSvg(type, labels, series);
-  } else if (labels.length && series.length) {
+      '</div>'
+    );
+  }
+  if (type === 'pie' && labels.length && series[0]?.values?.length) {
+    return renderPieSvg(labels, series[0].values.map(Number), visual.unit);
+  }
+  if ((type === 'line' || type === 'bar') && labels.length && series.length) {
+    return renderCartesianSvg(type, labels, series);
+  }
+  if (labels.length && series.length) {
     const hdrs = `<tr><th>Category</th>${series.map((s) => `<th style="text-align:center">${esc(s.name)}</th>`).join('')}</tr>`;
     const rows = labels
       .map(
@@ -151,9 +170,18 @@ export function renderTask1Visual(visual, sourceLabel, groundingSources, uploade
           `<tr><td><b>${esc(lb)}</b></td>${series.map((s) => `<td class="num">${esc((s.values || [])[i] ?? '-')}</td>`).join('')}</tr>`
       )
       .join('');
-    body = `<table class="rpt-tbl"><thead>${hdrs}</thead><tbody>${rows}</tbody></table>`;
+    return `<table class="rpt-tbl"><thead>${hdrs}</thead><tbody>${rows}</tbody></table>`;
   }
+  return '';
+}
 
+export function renderTask1Visual(visual, sourceLabel, groundingSources, uploadedDataUrl) {
+  if (uploadedDataUrl) {
+    return `<div class="chart-box"><div class="chart-title">Uploaded Task 1 Chart / Diagram</div><img src="${esc(uploadedDataUrl)}" class="wr-img-prev" alt="Task 1 chart"></div>`;
+  }
+  if (!visual || typeof visual !== 'object') return '';
+
+  const body = renderSingleVisualBody(visual);
   if (!body) return '';
 
   const links = (groundingSources || [])

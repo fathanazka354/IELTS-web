@@ -149,9 +149,11 @@
         <div class="nav-tabs" role="tablist" aria-label="Writing Mode">
           <button id="wrModeSim" class="on" type="button">Simulasi Ujian</button>
           <button id="wrModePractice" type="button">Guided Practice (English)</button>
+          <button id="wrModeGames" type="button">Categories &amp; Games</button>
         </div>
-        <span class="m">Choose <b>Guided Practice</b> for step-by-step English brainstorming, framework, formulas &amp; paragraph building.</span>
+        <span class="m">Pick a <b>Category</b> or play interactive <b>Puzzles &amp; Games</b> to keep practice fresh.</span>
       </div>
+      <div id="wrGames" hidden></div>
       <div id="wrPractice" hidden></div>
       <div id="wrWork">
         <div class="card">
@@ -163,6 +165,7 @@
                 <option value="custom">Sumber: Input Soal Asli (Cambridge)</option>
               </select>
               <select id="wrPart"><option>Task 1</option><option>Task 2</option></select>
+              <select id="wrSubType" title="Kategori Grafik / Esai"><option value="">Tipe: Acak / Semua</option></select>
               <select id="wrTopic"><option value="random">Topik: Acak</option></select>
               <select id="wrTargetBand" title="Target Band Opsional">
                 <option value="">Target: Standar</option>

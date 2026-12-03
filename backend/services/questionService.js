@@ -1,7 +1,7 @@
 const { config, getActiveModel } = require('../config/env');
 const { CRITERIA, pickRandomTopics, pickRandomTopic } = require('../constants/ielts');
 const { createApiError, runPrompt } = require('./aiClient');
-const { buildQuestionPrompt, buildSpeakingSessionPrompt, buildQuestionFromImagePrompt } = require('./prompts');
+const { buildQuestionPrompt, buildSpeakingSessionPrompt, buildQuestionFromImagePrompt, buildWritingGamePrompt } = require('./prompts');
 
 function normalizeFrames(raw, fallbackTopic) {
   const rawList = Array.isArray(raw)
@@ -37,7 +37,7 @@ function normalizeFrames(raw, fallbackTopic) {
   return merged;
 }
 
-async function generateQuestion({ type, part, topic, avoidQuestion, excludeTopics = [] }) {
+async function generateQuestion({ type, part, topic, subType, avoidQuestion, excludeTopics = [] }) {
   if (!CRITERIA[type]) {
     throw createApiError(400, `Tipe tes tidak valid: ${type}`);
   }
@@ -48,9 +48,9 @@ async function generateQuestion({ type, part, topic, avoidQuestion, excludeTopic
     type === 'speaking' && isRandomTopic ? (part === 'Part 1' ? 3 : part === 'Part 3' ? 2 : 1) : 1;
   const extraTopics = frameCount > 1 ? pickRandomTopics(frameCount - 1, [...excludeTopics, chosenTopic]) : [];
   const topics = [chosenTopic, ...extraTopics];
-  const useSearch = type === 'writing' && part === 'Task 1' && config.aiProvider === 'gemini';
+  const useSearch = type === 'writing' && part === 'Task 1' && !['map', 'process'].includes(subType) && config.aiProvider === 'gemini';
 
-  const out = await runPrompt(buildQuestionPrompt({ type, part, topics, avoidQuestion }), { useSearch });
+  const out = await runPrompt(buildQuestionPrompt({ type, part, topics, subType, avoidQuestion }), { useSearch });
   const frames = out?.frames ? normalizeFrames(out.frames, chosenTopic) : normalizeFrames(out, chosenTopic);
   const questions = frames.flatMap((f) => f.questions);
 
@@ -131,8 +131,21 @@ async function generateQuestionFromImage({ imageBase64, imageMimeType, part = 'T
   };
 }
 
+async function generateWritingGame({ part = 'Task 1', subType = '', topic = 'random', gameType = 'gap_fill' }) {
+  const chosenTopic = !topic || topic === 'random' ? pickRandomTopic() : topic;
+  const out = await runPrompt(buildWritingGamePrompt({ part, subType, topic: chosenTopic, gameType }));
+  return {
+    ...out,
+    topic: out?.topic || chosenTopic,
+    source: 'ai',
+    provider: config.aiProvider,
+    model: getActiveModel(),
+  };
+}
+
 module.exports = {
   generateQuestion,
   generateSpeakingSession,
   generateQuestionFromImage,
+  generateWritingGame,
 };

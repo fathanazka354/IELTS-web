@@ -21,6 +21,7 @@ export const api = {
   getTopics: () => requestJson('/api/topics'),
   generateQuestion: (payload) => postJson('/api/questions/generate', payload),
   generateQuestionFromImage: (payload) => postJson('/api/questions/from-image', payload),
+  generateWritingGame: (payload) => postJson('/api/writing/game', payload),
   generateSpeakingSession: (payload) => postJson('/api/speaking/session', payload),
   reviewSingle: (payload) => postJson('/api/review', payload),
   reviewSpeakingPart: (payload) => postJson('/api/review/part', payload),

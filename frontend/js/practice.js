@@ -10,6 +10,7 @@ export function createPracticeController({
   type,
   container,
   getTopics,
+  getSubtypes = () => ({}),
   getLocalBank,
   onLocalBankUpdated = () => {},
   onSyncRoute = () => {},
@@ -24,6 +25,7 @@ export function createPracticeController({
     customPrompt: '',
     customSave: true,
     part: isWriting ? 'Task 1' : 'Part 1',
+    subType: '',
     topic: 'random',
     targetBand: '',
     question: '',
@@ -133,6 +135,7 @@ export function createPracticeController({
   function setupCardHtml() {
     const parts = isWriting ? ['Task 1', 'Task 2'] : ['Part 1', 'Part 2', 'Part 3'];
     const topics = getTopics() || [];
+    const subtypes = isWriting ? (getSubtypes()?.[st.part] || []) : [];
     const localItems = getLocalItemsForPart();
     return `<div class="card no-print">
       <h2 class="card-title">Guided Practice — ${isWriting ? 'Academic Writing' : 'IELTS Speaking'}</h2>
@@ -165,6 +168,17 @@ export function createPracticeController({
             ${topics.map((t) => `<option value="${esc(t)}" ${st.topic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
           </select>
         </div>
+        ${
+          isWriting && subtypes.length
+            ? `<div class="opt full">
+                <label for="prSub_${type}">Category / Prompt Type</label>
+                <select id="prSub_${type}">
+                  <option value="" ${!st.subType ? 'selected' : ''}>All / Random Type</option>
+                  ${subtypes.map((s) => `<option value="${esc(s.id)}" ${st.subType === s.id ? 'selected' : ''}>${esc(s.label)} — ${esc(s.desc)}</option>`).join('')}
+                </select>
+              </div>`
+            : ''
+        }
       </div>
       ${
         st.sourceMode === 'local'
@@ -434,7 +448,13 @@ export function createPracticeController({
         st.sourceLabel = '';
         st.groundingSources = [];
       } else {
-        const j = await api.generateQuestion({ type, part: st.part, topic: st.topic, avoidQuestion: st.question });
+        const j = await api.generateQuestion({
+          type,
+          part: st.part,
+          topic: st.topic,
+          subType: isWriting && st.subType ? st.subType : undefined,
+          avoidQuestion: st.question,
+        });
         st.question = j.question || (j.questions && j.questions[0]) || '';
         st.actualTopic = j.topic || st.topic;
         st.visual = j.visual || null;
@@ -663,6 +683,7 @@ export function createPracticeController({
   function bindEvents() {
     const srcEl = container.querySelector(`#prSource_${type}`);
     const partEl = container.querySelector(`#prPart_${type}`);
+    const subEl = container.querySelector(`#prSub_${type}`);
     const bandEl = container.querySelector(`#prBand_${type}`);
     const topicEl = container.querySelector(`#prTopic_${type}`);
     const localSelEl = container.querySelector(`#prLocalSel_${type}`);
@@ -681,9 +702,16 @@ export function createPracticeController({
     if (partEl) {
       partEl.onchange = () => {
         st.part = partEl.value;
+        st.subType = '';
         st.localIndex = 'random';
         onSyncRoute();
         render();
+      };
+    }
+    if (subEl) {
+      subEl.onchange = () => {
+        st.subType = subEl.value;
+        onSyncRoute();
       };
     }
     if (bandEl) {
@@ -786,12 +814,13 @@ export function createPracticeController({
 
   return {
     render,
-    setConfig: ({ part, topic, targetBand } = {}) => {
+    setConfig: ({ part, subType, topic, targetBand } = {}) => {
       if (part) st.part = part;
+      if (subType !== undefined) st.subType = subType;
       if (topic) st.topic = topic;
       if (targetBand !== undefined) st.targetBand = targetBand;
       render();
     },
-    getConfig: () => ({ part: st.part, topic: st.topic, targetBand: st.targetBand }),
+    getConfig: () => ({ part: st.part, subType: st.subType, topic: st.topic, targetBand: st.targetBand }),
   };
 }

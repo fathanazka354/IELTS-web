@@ -26,7 +26,26 @@ const IELTS_TOPICS = [
   'Language & Communication',
 ];
 
-const TASK1_CHART_TYPES = ['line', 'bar', 'pie', 'table', 'process'];
+const TASK1_CHART_TYPES = ['line', 'bar', 'pie', 'table', 'process', 'map', 'mixed'];
+
+const WRITING_SUBTYPES = {
+  'Task 1': [
+    { id: 'line', label: 'Line Graph', desc: 'Trends & changes over time' },
+    { id: 'bar', label: 'Bar Chart', desc: 'Comparisons across categories & age groups' },
+    { id: 'pie', label: 'Pie Chart', desc: 'Proportions & percentage shares' },
+    { id: 'table', label: 'Tables', desc: 'Multi-row figures & comparisons' },
+    { id: 'process', label: 'Process / Diagram', desc: 'Sequential stages & passive voice' },
+    { id: 'map', label: 'Map Comparison', desc: 'Spatial changes between two periods' },
+    { id: 'mixed', label: 'Mixed / Double Charts', desc: 'Two linked visuals (e.g. Bar + Pie)' },
+  ],
+  'Task 2': [
+    { id: 'opinion', label: 'Opinion (Agree / Disagree)', desc: 'Clear single stance with developed reasons' },
+    { id: 'discussion', label: 'Discussion (Both Views)', desc: 'Examine both perspectives + own opinion' },
+    { id: 'problem_solution', label: 'Problem & Solution', desc: 'Root causes & practical measures' },
+    { id: 'advantages_disadvantages', label: 'Advantages & Disadvantages', desc: 'Weigh benefits against drawbacks' },
+    { id: 'two_part', label: 'Two-Part / Direct Questions', desc: 'Address two distinct analytical prompts' },
+  ],
+};
 
 function roundIeltsBand(score) {
   return Math.round(score * 2) / 2;
@@ -53,6 +72,7 @@ module.exports = {
   CRITERIA,
   IELTS_TOPICS,
   TASK1_CHART_TYPES,
+  WRITING_SUBTYPES,
   roundIeltsBand,
   pickRandomTopics,
   pickRandomTopic,

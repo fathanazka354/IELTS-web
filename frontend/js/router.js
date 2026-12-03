@@ -25,7 +25,7 @@ export function parseRoute(loc = window.location) {
   const filter = VALID_FILTERS.has(rawFilter) ? rawFilter : 'all';
 
   const rawMode = (qs.get('mode') || 'sim').toLowerCase();
-  const mode = rawMode === 'practice' ? 'practice' : 'sim';
+  const mode = rawMode === 'practice' ? 'practice' : rawMode === 'games' ? 'games' : 'sim';
 
   return {
     tab,
@@ -37,6 +37,7 @@ export function parseRoute(loc = window.location) {
       scope: qs.get('scope') || 'full',
       evalMode: qs.get('eval') || 'end',
       part: qs.get('part') || 'Task 1',
+      subType: qs.get('sub') || '',
       topic: qs.get('topic') || 'random',
     },
   };
@@ -51,6 +52,7 @@ export function buildRouteUrl({ tab = 'speaking', detailId = null, filter = 'all
     if (params.mode && params.mode !== 'sim') qs.set('mode', params.mode);
     if (params.band) qs.set('band', params.band);
     if (params.part && params.part !== 'Task 1') qs.set('part', params.part);
+    if (params.subType) qs.set('sub', params.subType);
     if (params.topic && params.topic !== 'random') qs.set('topic', params.topic);
   } else if (tab === 'history') {
     pathname = detailId ? `/history/${encodeURIComponent(String(detailId))}` : '/history';

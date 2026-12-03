@@ -8,6 +8,7 @@ import { navigateRoute, parseRoute } from './router.js';
 
 let localQuestions = {};
 let allTopics = [];
+let writingSubtypes = {};
 
 const updateLocalQuestions = (nextBank) => {
   if (nextBank && typeof nextBank === 'object') {
@@ -25,7 +26,8 @@ const writing = createWritingModule(
   () => localQuestions,
   navigateRoute,
   () => allTopics,
-  updateLocalQuestions
+  updateLocalQuestions,
+  () => writingSubtypes
 );
 const history = createHistoryModule(handleRetestFromHistory, navigateRoute);
 
@@ -128,6 +130,7 @@ async function init() {
   const [qData, tData] = await Promise.all([api.getQuestions(), api.getTopics()]);
   localQuestions = qData;
   allTopics = tData.topics || [];
+  writingSubtypes = tData.writingSubtypes || {};
 
   const topicOpts =
     '<option value="random">Topik: Acak (seperti ujian asli)</option>' +

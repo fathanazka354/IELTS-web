@@ -1,8 +1,8 @@
 const { config, getActiveModel } = require('../config/env');
-const { IELTS_TOPICS } = require('../constants/ielts');
+const { IELTS_TOPICS, WRITING_SUBTYPES } = require('../constants/ielts');
 const { readQuestionsRaw, saveCustomQuestion, readHistory, deleteHistoryById } = require('../storage/jsonStore');
 const { createApiError } = require('../services/aiClient');
-const { generateQuestion, generateSpeakingSession, generateQuestionFromImage } = require('../services/questionService');
+const { generateQuestion, generateSpeakingSession, generateQuestionFromImage, generateWritingGame } = require('../services/questionService');
 const { reviewSingle, reviewSpeakingPart, summarizeFullSpeaking } = require('../services/reviewService');
 const { analyzeBrainstorm, checkPracticeSections, finalizePractice } = require('../services/practiceService');
 
@@ -43,7 +43,11 @@ async function handleApiRequest(req, res, pathname) {
     return sendJson(res, 200, { ok: true, questions: updated });
   }
   if (pathname === '/api/topics' && req.method === 'GET') {
-    return sendJson(res, 200, { topics: IELTS_TOPICS });
+    return sendJson(res, 200, { topics: IELTS_TOPICS, writingSubtypes: WRITING_SUBTYPES });
+  }
+  if (pathname === '/api/writing/game' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await generateWritingGame(payload));
   }
   if (pathname === '/api/questions/generate' && req.method === 'POST') {
     const payload = await readJsonBody(req);
