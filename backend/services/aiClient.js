@@ -1,3 +1,5 @@
+const http = require('http');
+const https = require('https');
 const { config } = require('../config/env');
 
 function createApiError(status, message) {
@@ -20,27 +22,61 @@ function isQuotaError(err) {
 }
 
 function isRetryableError(err) {
-  if (isQuotaError(err)) return false;
+  if (err.isNetworkError || isQuotaError(err)) return false;
   if ([429, 503, 529].includes(err.status)) return true;
-  return /high demand|overloaded|try again|rate limit|temporarily unavailable|ECONNRESET|ETIMEDOUT/i.test(err.message || '');
+  return /high demand|overloaded|try again|rate limit|temporarily unavailable/i.test(err.message || '');
 }
 
-async function safeFetch(url, options) {
-  try {
-    return await fetch(url, options);
-  } catch (err) {
-    const cause = err.cause;
-    const nested = Array.isArray(cause?.errors)
-      ? cause.errors.map((e) => e.code || e.message).filter(Boolean).join(', ')
-      : '';
-    const detail = nested || cause?.code || cause?.message || err.message;
-    const wrapped = new Error(`Koneksi ke AI gagal (${detail})`);
-    wrapped.cause = cause;
-    throw wrapped;
-  }
+function postJsonIpv4(urlString, headers, payloadObj) {
+  return new Promise((resolve, reject) => {
+    const url = new URL(urlString);
+    const client = url.protocol === 'http:' ? http : https;
+    const body = JSON.stringify(payloadObj);
+
+    const req = client.request(
+      url,
+      {
+        method: 'POST',
+        family: 4,
+        timeout: config.aiTimeoutMs,
+        headers: {
+          ...headers,
+          'content-length': Buffer.byteLength(body),
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const raw = Buffer.concat(chunks).toString('utf8');
+          let data;
+          try {
+            data = raw ? JSON.parse(raw) : {};
+          } catch {
+            data = { error: { message: raw || `HTTP ${res.statusCode}` } };
+          }
+          resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, data });
+        });
+      }
+    );
+
+    req.on('timeout', () => {
+      req.destroy(new Error(`Timeout setelah ${Math.round(config.aiTimeoutMs / 1000)} detik`));
+    });
+    req.on('error', (err) => {
+      const wrapped = new Error(`Koneksi ke AI gagal (${err.code || err.message})`);
+      wrapped.isNetworkError = true;
+      wrapped.cause = err;
+      reject(wrapped);
+    });
+
+    req.write(body);
+    req.end();
+  });
 }
 
 function shouldFallbackModel(err) {
+  if (err.isNetworkError) return false;
   return isRetryableError(err) || isQuotaError(err) || [404, 429, 503, 529].includes(err.status);
 }
 
@@ -71,23 +107,22 @@ async function callAnthropic(promptText, options = {}) {
   }
 
   return withRetry(async () => {
-    const res = await safeFetch(apiUrl, {
-      method: 'POST',
-      headers: {
+    const res = await postJsonIpv4(
+      apiUrl,
+      {
         'content-type': 'application/json',
         'x-api-key': apiKey,
         'anthropic-version': version,
       },
-      body: JSON.stringify({
+      {
         model,
         max_tokens: config.maxTokens,
         messages: [{ role: 'user', content: promptText }],
-      }),
-    });
+      }
+    );
 
-    const data = await res.json();
-    if (!res.ok) throw createApiError(res.status, data.error?.message);
-    const txt = (data.content || []).map((c) => c.text || '').join('');
+    if (!res.ok) throw createApiError(res.status, res.data.error?.message);
+    const txt = (res.data.content || []).map((c) => c.text || '').join('');
     return extractJson(txt);
   });
 }
@@ -107,16 +142,16 @@ async function requestGeminiModel(model, parts, options = {}) {
     body.tools = [{ google_search: {} }];
   }
 
-  const res = await safeFetch(endpoint, {
-    method: 'POST',
-    headers: {
+  const res = await postJsonIpv4(
+    endpoint,
+    {
       'content-type': 'application/json',
       'x-goog-api-key': apiKey,
     },
-    body: JSON.stringify(body),
-  });
+    body
+  );
 
-  const data = await res.json();
+  const data = res.data;
   if (!res.ok) throw createApiError(res.status, data.error?.message);
 
   const candidate = data.candidates?.[0];

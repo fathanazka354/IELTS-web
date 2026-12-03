@@ -64,6 +64,7 @@ const config = {
   maxTokens: toPositiveInt(process.env.MAX_TOKENS, 6000),
   retryCount: toPositiveInt(process.env.AI_RETRY_COUNT, 2),
   retryDelayMs: toPositiveInt(process.env.AI_RETRY_DELAY_MS, 1500),
+  aiTimeoutMs: toPositiveInt(process.env.AI_TIMEOUT_MS, 45000),
   gemini: {
     apiKey: process.env.GEMINI_API_KEY || '',
     apiUrl: (process.env.GEMINI_API_URL || 'https://generativelanguage.googleapis.com/v1beta/models').replace(/\/+$/, ''),

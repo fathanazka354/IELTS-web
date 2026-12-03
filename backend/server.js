@@ -2,9 +2,13 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const dns = require('dns');
+const net = require('net');
 
-// Prioritaskan IPv4 agar Node fetch tidak gagal di VPS yang IPv6-nya nonaktif
+// Prioritaskan IPv4 dan nonaktifkan Happy Eyeballs di VPS tanpa IPv6
 dns.setDefaultResultOrder('ipv4first');
+if (typeof net.setDefaultAutoSelectFamily === 'function') {
+  net.setDefaultAutoSelectFamily(false);
+}
 
 const { config, getActiveModel } = require('./config/env');
 const { handleApiRequest, sendJson } = require('./routes/api');
