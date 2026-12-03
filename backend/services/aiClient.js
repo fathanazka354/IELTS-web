@@ -22,7 +22,22 @@ function isQuotaError(err) {
 function isRetryableError(err) {
   if (isQuotaError(err)) return false;
   if ([429, 503, 529].includes(err.status)) return true;
-  return /high demand|overloaded|try again|rate limit|temporarily unavailable/i.test(err.message || '');
+  return /high demand|overloaded|try again|rate limit|temporarily unavailable|ECONNRESET|ETIMEDOUT/i.test(err.message || '');
+}
+
+async function safeFetch(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch (err) {
+    const cause = err.cause;
+    const nested = Array.isArray(cause?.errors)
+      ? cause.errors.map((e) => e.code || e.message).filter(Boolean).join(', ')
+      : '';
+    const detail = nested || cause?.code || cause?.message || err.message;
+    const wrapped = new Error(`Koneksi ke AI gagal (${detail})`);
+    wrapped.cause = cause;
+    throw wrapped;
+  }
 }
 
 function shouldFallbackModel(err) {
@@ -56,7 +71,7 @@ async function callAnthropic(promptText, options = {}) {
   }
 
   return withRetry(async () => {
-    const res = await fetch(apiUrl, {
+    const res = await safeFetch(apiUrl, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -92,7 +107,7 @@ async function requestGeminiModel(model, parts, options = {}) {
     body.tools = [{ google_search: {} }];
   }
 
-  const res = await fetch(endpoint, {
+  const res = await safeFetch(endpoint, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',

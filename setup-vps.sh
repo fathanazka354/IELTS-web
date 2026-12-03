@@ -24,6 +24,11 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -p 'parseInt(process.versions.
   sudo apt install -y nodejs
 fi
 
+if ! command -v npm >/dev/null 2>&1; then
+  echo "==> Memasang npm..."
+  sudo apt install -y npm
+fi
+
 if ! command -v pm2 >/dev/null 2>&1; then
   echo "==> Memasang PM2..."
   sudo npm install -g pm2
@@ -80,8 +85,13 @@ server {
 EOF
 
 sudo ln -sf "/etc/nginx/sites-available/$APP_NAME" "/etc/nginx/sites-enabled/$APP_NAME"
+# Nonaktifkan site default jika memakai IPv6 [::]:80 pada VM yang tidak punya IPv6
+if [ ! -f /proc/net/if_inet6 ] && [ -L /etc/nginx/sites-enabled/default ]; then
+  sudo rm -f /etc/nginx/sites-enabled/default
+fi
 sudo nginx -t
-sudo systemctl reload nginx
+sudo systemctl enable --now nginx
+sudo systemctl restart nginx
 
 if command -v ufw >/dev/null 2>&1 && sudo ufw status | grep -q "Status: active"; then
   sudo ufw allow 80/tcp >/dev/null || true

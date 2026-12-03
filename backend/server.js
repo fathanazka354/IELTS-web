@@ -1,6 +1,11 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const dns = require('dns');
+
+// Prioritaskan IPv4 agar Node fetch tidak gagal di VPS yang IPv6-nya nonaktif
+dns.setDefaultResultOrder('ipv4first');
+
 const { config, getActiveModel } = require('./config/env');
 const { handleApiRequest, sendJson } = require('./routes/api');
 
