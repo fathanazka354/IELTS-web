@@ -4,6 +4,7 @@ import { convertRecordedChunks, speakExaminer, stopSpeech } from './audio.js';
 import { renderReviewCard, renderOverallReport } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
+import { createGamesModule } from './games.js';
 
 export const PART_CFG = {
   'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
@@ -27,6 +28,11 @@ export function createSpeakingModule(
     getLocalBank,
     onLocalBankUpdated,
     onSyncRoute: () => syncRoute(),
+  });
+  const games = createGamesModule({
+    type: 'speaking',
+    container: $('spGames'),
+    getTopics: getTopicsList,
   });
   const sp = {
     active: false,
@@ -725,18 +731,31 @@ export function createSpeakingModule(
   $('spCancel').onclick = () => exitToSetup();
 
   function setMode(nextMode, { updateRoute = true } = {}) {
-    spMode = nextMode === 'practice' ? 'practice' : 'sim';
+    spMode = nextMode === 'practice' ? 'practice' : nextMode === 'games' ? 'games' : 'sim';
     $('spModeSim').className = spMode === 'sim' ? 'on' : '';
     $('spModePractice').className = spMode === 'practice' ? 'on' : '';
+    if ($('spModeGames')) $('spModeGames').className = spMode === 'games' ? 'on' : '';
+
+    if (spMode !== 'games') games.deactivate();
     if (spMode === 'practice') {
       if (sp.active) exitToSetup();
       $('spSetup').hidden = true;
       $('spTest').hidden = true;
       $('spOut').hidden = true;
+      if ($('spGames')) $('spGames').hidden = true;
       $('spPractice').hidden = false;
       practice.render();
+    } else if (spMode === 'games') {
+      if (sp.active) exitToSetup();
+      $('spSetup').hidden = true;
+      $('spTest').hidden = true;
+      $('spOut').hidden = true;
+      $('spPractice').hidden = true;
+      if ($('spGames')) $('spGames').hidden = false;
+      games.render();
     } else {
       $('spPractice').hidden = true;
+      if ($('spGames')) $('spGames').hidden = true;
       $('spOut').hidden = false;
       if (!sp.active) {
         $('spSetup').hidden = false;
@@ -755,6 +774,12 @@ export function createSpeakingModule(
         scope: cfg.part || 'Part 1',
         evalMode: $('spEvalMode').value || 'end',
         topic: cfg.topic || 'random',
+      };
+    }
+    if (spMode === 'games') {
+      return {
+        mode: 'games',
+        scope: $('spScope').value || 'full',
       };
     }
     return {
@@ -784,6 +809,7 @@ export function createSpeakingModule(
 
   $('spModeSim').onclick = () => setMode('sim');
   $('spModePractice').onclick = () => setMode('practice');
+  if ($('spModeGames')) $('spModeGames').onclick = () => setMode('games');
   $('spScope').onchange = () => {
     updateSourceUi();
     syncRoute();

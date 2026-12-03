@@ -4,7 +4,7 @@ import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
-import { createWritingGamesModule } from './writingGames.js';
+import { createGamesModule } from './games.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
@@ -25,22 +25,11 @@ export function createWritingModule(
     onLocalBankUpdated,
     onSyncRoute: () => syncRoute(),
   });
-  const games = createWritingGamesModule({
+  const games = createGamesModule({
+    type: 'writing',
     container: $('wrGames'),
     getSubtypes,
     getTopics: getTopicsList,
-    onLaunchCategory: ({ targetMode, part, subType }) => {
-      if (targetMode === 'practice') {
-        practice.setConfig({ part, subType });
-        setMode('practice');
-      } else {
-        setSelectIfValid($('wrPart'), part);
-        populateSubTypeSelect();
-        setSelectIfValid($('wrSubType'), subType);
-        setMode('sim');
-        wrPickAI();
-      }
-    },
   });
   let wrCur = '';
   let wrCurTopic = '';
@@ -420,6 +409,7 @@ export function createWritingModule(
     if ($('wrModeGames')) $('wrModeGames').className = wrMode === 'games' ? 'on' : '';
 
     if ($('wrSubType') && $('wrSubType').options.length <= 1) populateSubTypeSelect();
+    if (wrMode !== 'games') games.deactivate();
     if (wrMode === 'practice') {
       wrStopT();
       $('wrWork').hidden = true;
@@ -445,6 +435,7 @@ export function createWritingModule(
 
   function getRouteParams() {
     if ($('wrSubType') && $('wrSubType').options.length <= 1) populateSubTypeSelect();
+    if (wrMode !== 'games') games.deactivate();
     if (wrMode === 'practice') {
       const cfg = practice.getConfig();
       return {
