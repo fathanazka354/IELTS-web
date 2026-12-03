@@ -2,9 +2,10 @@ import { $, esc } from './utils.js';
 import { api } from './api.js';
 import { renderReviewCard, renderOverallReport } from './report.js';
 
-export function createHistoryModule(onRetest) {
+export function createHistoryModule(onRetest, onRouteChange = () => {}) {
   let histData = [];
   let histFilter = 'all';
+  let activeDetailId = null;
 
   function renderList() {
     const filtered = histData.filter((x) => histFilter === 'all' || x.type === histFilter);
@@ -45,6 +46,7 @@ export function createHistoryModule(onRetest) {
     $('histList').querySelectorAll('[data-hf]').forEach((btn) => {
       btn.onclick = () => {
         histFilter = btn.dataset.hf;
+        onRouteChange({ tab: 'history', filter: histFilter, detailId: null }, { replace: true });
         renderList();
       };
     });
@@ -53,10 +55,23 @@ export function createHistoryModule(onRetest) {
     });
   }
 
-  function openDetail(id) {
-    const item = histData.find((x) => Number(x.id) === id);
-    if (!item) return;
+  function showListView({ skipHistory = false, replace = false } = {}) {
+    activeDetailId = null;
+    $('histDetail').hidden = true;
+    $('histList').hidden = false;
+    if (!skipHistory) {
+      onRouteChange({ tab: 'history', filter: histFilter, detailId: null }, { replace });
+    }
+  }
 
+  function openDetail(id, { skipHistory = false } = {}) {
+    const item = histData.find((x) => Number(x.id) === id);
+    if (!item) return false;
+
+    activeDetailId = Number(item.id);
+    if (!skipHistory) {
+      onRouteChange({ tab: 'history', filter: histFilter, detailId: activeDetailId }, { replace: false });
+    }
     $('histList').hidden = true;
     $('histDetail').hidden = false;
 
@@ -83,8 +98,7 @@ export function createHistoryModule(onRetest) {
     </div>${reportHtml}`;
 
     $('histBack').onclick = () => {
-      $('histDetail').hidden = true;
-      $('histList').hidden = false;
+      showListView();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     $('histRetest').onclick = () => onRetest(item);
@@ -94,25 +108,55 @@ export function createHistoryModule(onRetest) {
       const res = await api.deleteHistory(item.id);
       if (res.ok) {
         histData = histData.filter((x) => Number(x.id) !== id);
-        $('histDetail').hidden = true;
-        $('histList').hidden = false;
+        showListView({ replace: true });
         renderList();
       }
     };
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    return true;
   }
 
-  async function load() {
+  function syncFromRoute({ filter, detailId } = {}) {
+    if (filter && ['all', 'speaking', 'writing'].includes(filter)) {
+      histFilter = filter;
+    }
+    renderList();
+    if (detailId) {
+      const opened = openDetail(Number(detailId), { skipHistory: true });
+      if (!opened) {
+        showListView({ replace: true });
+      }
+    } else {
+      showListView({ skipHistory: true });
+    }
+  }
+
+  async function load({ filter, detailId } = {}) {
+    if (filter && ['all', 'speaking', 'writing'].includes(filter)) {
+      histFilter = filter;
+    }
+    activeDetailId = detailId ? Number(detailId) : null;
     $('histDetail').hidden = true;
     $('histList').hidden = false;
     $('histList').innerHTML = '<div class="card">Memuat riwayat tes...</div>';
     try {
       histData = await api.getHistory();
       renderList();
+      if (activeDetailId) {
+        const opened = openDetail(activeDetailId, { skipHistory: true });
+        if (!opened) {
+          showListView({ replace: true });
+        }
+      }
     } catch (e) {
       $('histList').innerHTML = `<div class="card del">Gagal memuat riwayat: ${esc(e.message)}</div>`;
     }
   }
 
-  return { load };
+  return {
+    load,
+    syncFromRoute,
+    hasLoaded: () => histData.length > 0,
+    getRouteState: () => ({ filter: histFilter, detailId: activeDetailId }),
+  };
 }

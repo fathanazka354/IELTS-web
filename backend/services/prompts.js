@@ -118,28 +118,34 @@ Reply with ONLY valid JSON, no markdown:
 Write examiner_summary/comments/what_to_improve/tip/why/next_steps in ${config.feedbackLanguage} in natural, encouraging yet honest human tutor style; keep English quotes, transcripts, recommended_answer, and words in natural English. Overall = average of criteria rounded IELTS-style.`;
 }
 
+function pickQuestionCount() {
+  return Math.random() < 0.5 ? 3 : 4;
+}
+
 function buildQuestionPrompt({ type, part, topics, avoidQuestion }) {
   const mainTopic = topics[0];
 
   if (type === 'speaking' && part === 'Part 1') {
     const tList = topics.slice(0, 3);
+    const counts = tList.map(() => pickQuestionCount());
     const avoidNote = avoidQuestion ? `\nAvoid repeating: """${avoidQuestion}"""` : '';
     return `You are an official IELTS Academic speaking examiner.
-Generate authentic IELTS Speaking Part 1 interview frames across ${tList.length} different everyday topics so the examiner can switch topics naturally during the 4-5 minute Part 1 window:
-${tList.map((t, i) => `- Topic ${i + 1}: ${t} (3 natural personal interview questions)`).join('\n')}${avoidNote}
+Generate authentic IELTS Speaking Part 1 interview frames across ${tList.length} ${tList.length > 1 ? 'different everyday topics' : 'everyday topic'} so the examiner asks 3-4 connected questions on one topic before switching to the next topic during the 4-5 minute Part 1 window:
+${tList.map((t, i) => `- Topic ${i + 1}: ${t} (${counts[i]} natural personal interview questions strictly on this topic)`).join('\n')}${avoidNote}
 Reply with ONLY valid JSON, no markdown:
-{"frames":[${tList.map((t) => `{"topic":"${t}","questions":["","",""]}`).join(',')}]}
+{"frames":[${tList.map((t, i) => `{"topic":"${t}","questions":${JSON.stringify(Array(counts[i]).fill(''))}}`).join(',')}]}
 Write all questions in natural British/International exam English.`;
   }
 
   if (type === 'speaking' && part === 'Part 3') {
     const tList = topics.slice(0, 2);
+    const counts = tList.map(() => pickQuestionCount());
     const avoidNote = avoidQuestion ? `\nAvoid repeating: """${avoidQuestion}"""` : '';
     return `You are an official IELTS Academic speaking examiner.
-Generate authentic IELTS Speaking Part 3 analytical discussion frames across ${tList.length} topics so the examiner can switch to a second abstract topic if time remains during the 4-5 minute Part 3 window:
-${tList.map((t, i) => `- Topic ${i + 1}: ${t} (4 abstract analytical discussion questions)`).join('\n')}${avoidNote}
+Generate authentic IELTS Speaking Part 3 analytical discussion frames across ${tList.length} ${tList.length > 1 ? 'topics' : 'topic'} so the examiner asks 3-4 connected abstract questions on one topic before switching to the next topic during the 4-5 minute Part 3 window:
+${tList.map((t, i) => `- Topic ${i + 1}: ${t} (${counts[i]} abstract analytical discussion questions strictly on this topic)`).join('\n')}${avoidNote}
 Reply with ONLY valid JSON, no markdown:
-{"frames":[${tList.map((t) => `{"topic":"${t}","questions":["","","",""]}`).join(',')}]}
+{"frames":[${tList.map((t, i) => `{"topic":"${t}","questions":${JSON.stringify(Array(counts[i]).fill(''))}}`).join(',')}]}
 Write all questions in natural British/International exam English.`;
   }
 
@@ -186,19 +192,20 @@ Write in natural British/International exam English.`;
 }
 
 function buildSpeakingSessionPrompt(part1Topics, mainTopic, part3ExtraTopic) {
+  const p1Counts = part1Topics.map(() => pickQuestionCount());
+  const p3Counts = [pickQuestionCount(), pickQuestionCount()];
+
   return `You are an official IELTS Academic speaking examiner preparing a full 12-14 minute Speaking Mock Test (Part 1, Part 2, Part 3).
-Generate authentic IELTS-exam-style prompts modeled on real past IELTS test papers:
-- Part 1 (4-5 minutes across 3 different everyday topics so you switch topic smoothly if time remains):
-  1) ${part1Topics[0]}: 3 short personal interview questions
-  2) ${part1Topics[1]}: 3 short personal interview questions
-  3) ${part1Topics[2]}: 3 short personal interview questions
+Generate authentic IELTS-exam-style prompts modeled on real past IELTS test papers. Ask 3-4 consecutive questions on the same topic before moving on to the next topic:
+- Part 1 (4-5 minutes across ${part1Topics.length} different everyday topics so you switch topic smoothly after 3-4 questions):
+${part1Topics.map((t, i) => `  ${i + 1}) ${t}: ${p1Counts[i]} short personal interview questions strictly on "${t}"`).join('\n')}
 - Part 2 (Topic: ${mainTopic}): 1 Cue Card ("Describe ...\\nYou should say:\\n- ...\\n- ...\\n- ...\\nand explain ...").
-- Part 3 (4-5 minutes across 2 analytical topics):
-  1) Connected abstract follow-up to Part 2 topic "${mainTopic}": 4 analytical discussion questions
-  2) Second abstract topic "${part3ExtraTopic}" if time remains: 4 analytical discussion questions
+- Part 3 (4-5 minutes across 2 analytical topics, 3-4 questions per topic before switching):
+  1) Connected abstract follow-up to Part 2 topic "${mainTopic}": ${p3Counts[0]} analytical discussion questions strictly on "${mainTopic}"
+  2) Second abstract topic "${part3ExtraTopic}" if time remains: ${p3Counts[1]} analytical discussion questions strictly on "${part3ExtraTopic}"
 
 Reply with ONLY valid JSON, no markdown:
-{"part1":[${part1Topics.map((t) => `{"topic":"${t}","questions":["","",""]}`).join(',')}],"part2":{"topic":"${mainTopic}","question":""},"part3":[{"topic":"${mainTopic}","questions":["","","",""]},{"topic":"${part3ExtraTopic}","questions":["","","",""]}]}
+{"part1":[${part1Topics.map((t, i) => `{"topic":"${t}","questions":${JSON.stringify(Array(p1Counts[i]).fill(''))}}`).join(',')}],"part2":{"topic":"${mainTopic}","question":""},"part3":[{"topic":"${mainTopic}","questions":${JSON.stringify(Array(p3Counts[0]).fill(''))}},{"topic":"${part3ExtraTopic}","questions":${JSON.stringify(Array(p3Counts[1]).fill(''))}}]}
 Write all questions in natural exam English.`;
 }
 

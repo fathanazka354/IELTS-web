@@ -2,10 +2,11 @@ import { $, esc, fmt } from './utils.js';
 import { api } from './api.js';
 import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
+import { setSelectIfValid } from './router.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
-export function createWritingModule(getLocalBank) {
+export function createWritingModule(getLocalBank, onRouteChange = () => {}) {
   let wrCur = '';
   let wrCurTopic = '';
   let wrVisual = null;
@@ -309,11 +310,38 @@ export function createWritingModule(getLocalBank) {
     reader.readAsDataURL(file);
   };
 
+  function getRouteParams() {
+    return {
+      part: $('wrPart').value || 'Task 1',
+      topic: $('wrTopic').value || 'random',
+    };
+  }
+
+  function applyRouteParams(params = {}, { reloadIfChanged = false } = {}) {
+    const prevPart = $('wrPart').value;
+    const prevTopic = $('wrTopic').value;
+    setSelectIfValid($('wrPart'), params.part || 'Task 1');
+    setSelectIfValid($('wrTopic'), params.topic || 'random');
+    if (reloadIfChanged && wrCur && (prevPart !== $('wrPart').value || prevTopic !== $('wrTopic').value)) {
+      wrPickAI();
+    }
+  }
+
+  function syncRoute() {
+    onRouteChange({ tab: 'writing', params: getRouteParams() }, { replace: true });
+  }
+
   $('wrAns').oninput = wrWc;
   $('wrGen').onclick = wrPickAI;
   $('wrRnd').onclick = () => wrPickLocal();
-  $('wrPart').onchange = wrPickAI;
-  $('wrTopic').onchange = wrPickAI;
+  $('wrPart').onchange = () => {
+    syncRoute();
+    wrPickAI();
+  };
+  $('wrTopic').onchange = () => {
+    syncRoute();
+    wrPickAI();
+  };
   $('wrGo').onclick = () => submitWriting({ autoSubmitted: false });
 
   function loadFromHistory(item) {
@@ -348,5 +376,7 @@ export function createWritingModule(getLocalBank) {
     },
     hasQuestion: () => Boolean(wrCur),
     loadFromHistory,
+    getRouteParams,
+    applyRouteParams,
   };
 }

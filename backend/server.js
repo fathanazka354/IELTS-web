@@ -25,21 +25,28 @@ const MIME_TYPES = {
 };
 
 function serveStatic(res, pathname) {
-  const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const cleanPath = (pathname || '/').split('?')[0];
   const baseDir = path.resolve(config.frontendDir);
+  const indexFile = path.join(baseDir, 'index.html');
+  const relPath = cleanPath === '/' ? 'index.html' : cleanPath.replace(/^\/+/, '');
   const filePath = path.resolve(baseDir, relPath);
 
-  if (!filePath.startsWith(baseDir + path.sep) && filePath !== path.join(baseDir, 'index.html')) {
+  if (!filePath.startsWith(baseDir + path.sep) && filePath !== indexFile) {
     return sendJson(res, 403, { error: 'forbidden' });
   }
-  if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    return sendJson(res, 404, { error: 'not found' });
+
+  let targetFile = filePath;
+  if (!fs.existsSync(targetFile) || fs.statSync(targetFile).isDirectory()) {
+    if (path.extname(cleanPath)) {
+      return sendJson(res, 404, { error: 'not found' });
+    }
+    targetFile = indexFile;
   }
 
-  const ext = path.extname(filePath).toLowerCase();
+  const ext = path.extname(targetFile).toLowerCase();
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
   res.writeHead(200, { 'content-type': contentType });
-  fs.createReadStream(filePath).pipe(res);
+  fs.createReadStream(targetFile).pipe(res);
 }
 
 const server = http.createServer(async (req, res) => {

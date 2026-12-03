@@ -4,16 +4,37 @@ const { createApiError, runPrompt } = require('./aiClient');
 const { buildQuestionPrompt, buildSpeakingSessionPrompt, buildQuestionFromImagePrompt } = require('./prompts');
 
 function normalizeFrames(raw, fallbackTopic) {
-  if (Array.isArray(raw)) {
-    return raw
-      .map((f) => ({
-        topic: f?.topic || fallbackTopic,
-        questions: Array.isArray(f?.questions) ? f.questions.filter(Boolean) : [],
-      }))
-      .filter((f) => f.questions.length > 0);
+  const rawList = Array.isArray(raw)
+    ? raw
+    : [
+        {
+          topic: raw?.topic || fallbackTopic,
+          questions: Array.isArray(raw?.questions) ? raw.questions : raw?.question ? [raw.question] : [],
+        },
+      ];
+
+  const merged = [];
+  const byTopic = new Map();
+
+  for (const item of rawList) {
+    const topic = String(item?.topic || fallbackTopic || 'General').trim();
+    const qs = (Array.isArray(item?.questions) ? item.questions : [])
+      .map((q) => String(q || '').trim())
+      .filter(Boolean);
+    if (!qs.length) continue;
+
+    const key = topic.toLowerCase();
+    const existing = byTopic.get(key);
+    if (existing) {
+      existing.questions.push(...qs);
+    } else {
+      const frame = { topic, questions: qs };
+      byTopic.set(key, frame);
+      merged.push(frame);
+    }
   }
-  const qs = Array.isArray(raw?.questions) ? raw.questions.filter(Boolean) : raw?.question ? [raw.question] : [];
-  return qs.length ? [{ topic: raw?.topic || fallbackTopic, questions: qs }] : [];
+
+  return merged;
 }
 
 async function generateQuestion({ type, part, topic, avoidQuestion, excludeTopics = [] }) {
@@ -21,8 +42,10 @@ async function generateQuestion({ type, part, topic, avoidQuestion, excludeTopic
     throw createApiError(400, `Tipe tes tidak valid: ${type}`);
   }
 
-  const chosenTopic = !topic || topic === 'random' ? pickRandomTopics(1, excludeTopics)[0] : topic;
-  const frameCount = type === 'speaking' && part === 'Part 1' ? 3 : type === 'speaking' && part === 'Part 3' ? 2 : 1;
+  const isRandomTopic = !topic || topic === 'random';
+  const chosenTopic = isRandomTopic ? pickRandomTopics(1, excludeTopics)[0] : topic;
+  const frameCount =
+    type === 'speaking' && isRandomTopic ? (part === 'Part 1' ? 3 : part === 'Part 3' ? 2 : 1) : 1;
   const extraTopics = frameCount > 1 ? pickRandomTopics(frameCount - 1, [...excludeTopics, chosenTopic]) : [];
   const topics = [chosenTopic, ...extraTopics];
   const useSearch = type === 'writing' && part === 'Task 1' && config.aiProvider === 'gemini';

@@ -2,6 +2,7 @@ import { $, esc, fmt } from './utils.js';
 import { api } from './api.js';
 import { convertRecordedChunks, speakExaminer, stopSpeech } from './audio.js';
 import { renderReviewCard, renderOverallReport } from './report.js';
+import { setSelectIfValid } from './router.js';
 
 export const PART_CFG = {
   'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
@@ -11,7 +12,7 @@ export const PART_CFG = {
 
 const MIN_NEXT_Q_SEC = 15;
 
-export function createSpeakingModule(getLocalBank) {
+export function createSpeakingModule(getLocalBank, onRouteChange = () => {}) {
   const sp = {
     active: false,
     partsOrder: [],
@@ -125,21 +126,58 @@ export function createSpeakingModule(getLocalBank) {
     resetPreview();
   }
 
-  function localSpeakingPack() {
-    const Q = getLocalBank();
+  function shuffleList(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function normalizeLocalFrames(rawList, fallbackLabel, selectedTopic) {
     const splitQ = (str) =>
       String(str || '')
         .split(/\n+/)
         .map((s) => s.trim())
         .filter(Boolean);
+
+    const frames = [];
+    const looseStrings = [];
+
+    for (const item of rawList || []) {
+      if (item && typeof item === 'object' && Array.isArray(item.questions)) {
+        const qs = item.questions.map((q) => String(q || '').trim()).filter(Boolean);
+        if (qs.length) frames.push({ topic: item.topic || fallbackLabel, questions: qs });
+      } else {
+        const parts = splitQ(item);
+        if (parts.length >= 3) frames.push({ topic: fallbackLabel, questions: parts });
+        else looseStrings.push(...parts);
+      }
+    }
+
+    for (let i = 0; i < looseStrings.length; i += 3) {
+      const chunk = looseStrings.slice(i, i + 3);
+      if (chunk.length) frames.push({ topic: `${fallbackLabel} #${frames.length + 1}`, questions: chunk });
+    }
+
+    const shuffled = shuffleList(frames);
+    if (selectedTopic && selectedTopic !== 'random') {
+      const idx = shuffled.findIndex((f) => f.topic.toLowerCase() === selectedTopic.toLowerCase());
+      if (idx > 0) {
+        const [matched] = shuffled.splice(idx, 1);
+        shuffled.unshift(matched);
+      }
+    }
+    return shuffled;
+  }
+
+  function localSpeakingPack(selectedTopic = 'random') {
+    const Q = getLocalBank();
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)] || '';
-    const p1List = (Q.speaking?.['Part 1'] || [])
-      .map((q, i) => ({ topic: `Bank Lokal #${i + 1}`, questions: splitQ(q) }))
-      .filter((f) => f.questions.length);
+    const p1List = normalizeLocalFrames(Q.speaking?.['Part 1'], 'Bank Lokal Part 1', selectedTopic);
     const p2 = pick(Q.speaking?.['Part 2'] || []);
-    const p3List = (Q.speaking?.['Part 3'] || [])
-      .map((q, i) => ({ topic: `Bank Lokal #${i + 1}`, questions: splitQ(q) }))
-      .filter((f) => f.questions.length);
+    const p3List = normalizeLocalFrames(Q.speaking?.['Part 3'], 'Bank Lokal Part 3', selectedTopic);
 
     return {
       source: 'local',
@@ -148,14 +186,14 @@ export function createSpeakingModule(getLocalBank) {
           topic: 'Bank soal lokal',
           frames: p1List.length
             ? p1List
-            : [{ topic: 'Work & Everyday Life', questions: ['What do you do for work or study?', 'Do you enjoy it? Why?', 'What do you like most about your hometown?'] }],
+            : [{ topic: 'Work & Everyday Life', questions: ['What do you do for work or study?', 'Do you enjoy it? Why?', 'What part of your daily routine do you enjoy most?'] }],
         },
         'Part 2': { topic: 'Bank soal lokal', frames: [{ topic: 'Cue Card Lokal', questions: [p2] }] },
         'Part 3': {
           topic: 'Bank soal lokal',
           frames: p3List.length
             ? p3List
-            : [{ topic: 'Society & Technology', questions: ['How has technology changed the way people learn?', 'Should governments invest more in education?'] }],
+            : [{ topic: 'Society & Technology', questions: ['How has technology changed the way people learn?', 'Should governments invest more in education?', 'What skills will be most valuable in the future?'] }],
         },
       },
     };
@@ -565,7 +603,7 @@ export function createSpeakingModule(getLocalBank) {
         sp.pack = { parts: { [scope]: { topic: j.topic, frames, questions: j.questions } } };
       }
     } catch (e) {
-      sp.pack = localSpeakingPack();
+      sp.pack = localSpeakingPack($('spTopic').value);
       $('spSetupSt').textContent = `Memakai soal lokal (${e.message})`;
     }
 
@@ -599,6 +637,28 @@ export function createSpeakingModule(getLocalBank) {
   $('spEndPart').onclick = () => advanceStep(true);
   $('spCancel').onclick = () => exitToSetup();
 
+  function getRouteParams() {
+    return {
+      scope: $('spScope').value || 'full',
+      evalMode: $('spEvalMode').value || 'end',
+      topic: $('spTopic').value || 'random',
+    };
+  }
+
+  function applyRouteParams(params = {}) {
+    setSelectIfValid($('spScope'), params.scope || 'full');
+    setSelectIfValid($('spEvalMode'), params.evalMode || 'end');
+    setSelectIfValid($('spTopic'), params.topic || 'random');
+  }
+
+  function syncRoute() {
+    onRouteChange({ tab: 'speaking', params: getRouteParams() }, { replace: true });
+  }
+
+  $('spScope').onchange = syncRoute;
+  $('spEvalMode').onchange = syncRoute;
+  $('spTopic').onchange = syncRoute;
+
   async function startFromHistory(pack, partsOrder) {
     sp.pack = pack;
     sp.partsOrder = partsOrder;
@@ -608,5 +668,7 @@ export function createSpeakingModule(getLocalBank) {
 
   return {
     startFromHistory,
+    getRouteParams,
+    applyRouteParams,
   };
 }

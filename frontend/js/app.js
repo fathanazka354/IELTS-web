@@ -4,14 +4,15 @@ import { initAudioPlayButtons } from './audio.js';
 import { createSpeakingModule, PART_CFG } from './speaking.js';
 import { createWritingModule } from './writing.js';
 import { createHistoryModule } from './history.js';
+import { navigateRoute, parseRoute } from './router.js';
 
 let localQuestions = {};
 
-const speaking = createSpeakingModule(() => localQuestions);
-const writing = createWritingModule(() => localQuestions);
-const history = createHistoryModule(handleRetestFromHistory);
+const speaking = createSpeakingModule(() => localQuestions, navigateRoute);
+const writing = createWritingModule(() => localQuestions, navigateRoute);
+const history = createHistoryModule(handleRetestFromHistory, navigateRoute);
 
-function showTab(tab) {
+function showTab(tab, { historyMode = 'push', route = null } = {}) {
   $('spSection').hidden = tab !== 'speaking';
   $('wrSection').hidden = tab !== 'writing';
   $('hist').hidden = tab !== 'history';
@@ -19,8 +20,32 @@ function showTab(tab) {
   $('tW').className = tab === 'writing' ? 'on' : '';
   $('tH').className = tab === 'history' ? 'on' : '';
 
-  if (tab === 'writing') writing.ensureLoaded();
-  if (tab === 'history') history.load();
+  if (tab === 'speaking') {
+    if (route?.params) speaking.applyRouteParams(route.params);
+    if (historyMode !== 'none') {
+      navigateRoute({ tab: 'speaking', params: speaking.getRouteParams() }, { replace: historyMode === 'replace' });
+    }
+  } else if (tab === 'writing') {
+    if (route?.params) {
+      writing.applyRouteParams(route.params, { reloadIfChanged: historyMode === 'none' });
+    }
+    if (historyMode !== 'none') {
+      navigateRoute({ tab: 'writing', params: writing.getRouteParams() }, { replace: historyMode === 'replace' });
+    }
+    writing.ensureLoaded();
+  } else if (tab === 'history') {
+    const histState = history.getRouteState();
+    const filter = route?.filter ?? histState.filter;
+    const detailId = route ? route.detailId : histState.detailId;
+    if (historyMode !== 'none') {
+      navigateRoute({ tab: 'history', filter, detailId }, { replace: historyMode === 'replace' });
+    }
+    if (historyMode === 'none' && history.hasLoaded()) {
+      history.syncFromRoute({ filter, detailId });
+    } else {
+      history.load({ filter, detailId });
+    }
+  }
 }
 
 async function handleRetestFromHistory(item) {
@@ -90,7 +115,14 @@ async function init() {
     (tData.topics || []).map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
   $('spTopic').innerHTML = topicOpts;
   $('wrTopic').innerHTML = topicOpts;
-  showTab('speaking');
+
+  window.addEventListener('popstate', () => {
+    const route = parseRoute();
+    showTab(route.tab, { historyMode: 'none', route });
+  });
+
+  const initialRoute = parseRoute();
+  showTab(initialRoute.tab, { historyMode: 'replace', route: initialRoute });
 }
 
 init();
