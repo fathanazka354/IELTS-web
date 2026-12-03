@@ -16,7 +16,7 @@ export function createPracticeController({
   const isWriting = type === 'writing';
 
   const st = {
-    step: 0, // 0: setup/load, 1: brainstorm, 2: framework+options, 3: section builder, 4: final report
+    step: 0, // 0: setup, 1: brainstorm, 2: framework+options, 3: section builder, 4: final report
     part: isWriting ? 'Task 1' : 'Part 1',
     topic: 'random',
     targetBand: '',
@@ -31,7 +31,7 @@ export function createPracticeController({
     brainstorm: '',
     planData: null,
     selectedOptionId: '',
-    sections: [], // [{ key, title, what_to_do, avoid_mistakes, sentence_formulas, starter_phrases, draft, feedback, audioBase64, audioMimeType, clipUrl, durationSec }]
+    sections: [],
     checkSummary: null,
     finalReport: null,
     busy: false,
@@ -83,10 +83,10 @@ export function createPracticeController({
       : '';
     return `<div class="card">
       <div class="row-between">
-        <span class="pill">${esc(st.part)} · Topik: ${esc(st.actualTopic || st.topic)}${st.targetBand ? ` · Target Band ${esc(st.targetBand)}` : ''}</span>
+        <span class="pill">${esc(st.part)} · Topic: ${esc(st.actualTopic || st.topic)}${st.targetBand ? ` · Target Band ${esc(st.targetBand)}` : ''}</span>
         <div class="row">
-          ${!isWriting ? playBtnHtml(st.question, '🔊 Bacakan Soal', 0.94) : ''}
-          <button type="button" class="ghost" data-pr-action="new_prompt">Ganti Soal</button>
+          ${!isWriting ? playBtnHtml(st.question, '🔊 Read Prompt Aloud', 0.94) : ''}
+          <button type="button" class="ghost" data-pr-action="new_prompt">Change Prompt</button>
         </div>
       </div>
       <p class="q">${esc(st.question)}</p>
@@ -97,9 +97,9 @@ export function createPracticeController({
   function stepperHtml() {
     const steps = [
       { n: 1, label: '1. Brainstorming' },
-      { n: 2, label: '2. Saran & Kerangka' },
-      { n: 3, label: '3. Bangun Jawaban' },
-      { n: 4, label: '4. Evaluasi & Bacaan' },
+      { n: 2, label: '2. Feedback & Framework' },
+      { n: 3, label: '3. Build Answer' },
+      { n: 4, label: '4. Review & Reading' },
     ];
     return `<div class="pr-stepper no-print">${steps
       .map((s) => {
@@ -114,25 +114,25 @@ export function createPracticeController({
     const parts = isWriting ? ['Task 1', 'Task 2'] : ['Part 1', 'Part 2', 'Part 3'];
     const topics = getTopics() || [];
     return `<div class="card no-print">
-      <h2 class="card-title">Latihan Terpandu ${isWriting ? 'Writing' : 'Speaking'}</h2>
-      <p class="m" style="margin:0 0 12px">Alur belajar bertahap: Brainstorming → Saran &amp; Opsi Ide → Kerangka &amp; Rumus → Bangun Bagian per Bagian sampai memenuhi Target Band → Panduan Hafal/Pemahaman &amp; Bacaan.</p>
+      <h2 class="card-title">Guided Practice — ${isWriting ? 'Academic Writing' : 'IELTS Speaking'}</h2>
+      <p class="m" style="margin:0 0 12px">Step-by-step coaching flow: Brainstorming → Coach Feedback &amp; Strategy Options → Section Framework &amp; Formulas → Build Answer Section by Section to Target Band → Delivery Advice &amp; Academic Reading.</p>
       <div class="form-grid">
         <div class="opt">
-          <label for="prPart_${type}">${isWriting ? 'Task' : 'Part Speaking'}</label>
+          <label for="prPart_${type}">${isWriting ? 'Writing Task' : 'Speaking Part'}</label>
           <select id="prPart_${type}">
             ${parts.map((p) => `<option value="${esc(p)}" ${st.part === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
           </select>
         </div>
         <div class="opt">
-          <label for="prBand_${type}">Target Band (Opsional)</label>
+          <label for="prBand_${type}">Target Band (Optional)</label>
           <select id="prBand_${type}">
-            ${BAND_OPTIONS.map((b) => `<option value="${esc(b)}" ${st.targetBand === b ? 'selected' : ''}>${b ? `Target Band ${b} (Cek Ketat)` : 'Standar Umum (Tanpa Target Khusus)'}</option>`).join('')}
+            ${BAND_OPTIONS.map((b) => `<option value="${esc(b)}" ${st.targetBand === b ? 'selected' : ''}>${b ? `Target Band ${b} (Strict Check)` : 'General Standard (No Specific Target)'}</option>`).join('')}
           </select>
         </div>
         <div class="opt full">
-          <label for="prTopic_${type}">Topik Latihan</label>
+          <label for="prTopic_${type}">Practice Topic</label>
           <select id="prTopic_${type}">
-            <option value="random" ${st.topic === 'random' ? 'selected' : ''}>Topik: Acak</option>
+            <option value="random" ${st.topic === 'random' ? 'selected' : ''}>Topic: Random</option>
             ${topics.map((t) => `<option value="${esc(t)}" ${st.topic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
           </select>
         </div>
@@ -141,14 +141,14 @@ export function createPracticeController({
         isWriting && st.part === 'Task 1'
           ? `<div class="row" style="margin-bottom:10px">
               <input type="file" id="prImg_${type}" accept="image/*" hidden>
-              <button type="button" data-pr-action="upload_img">Upload Gambar Grafik/Soal Sendiri (Opsional)</button>
-              ${st.imageDataUrl ? '<button type="button" class="ghost" data-pr-action="clear_img">Hapus Gambar</button>' : ''}
+              <button type="button" data-pr-action="upload_img">Upload Own Chart / Prompt Image (Optional)</button>
+              ${st.imageDataUrl ? '<button type="button" class="ghost" data-pr-action="clear_img">Remove Image</button>' : ''}
             </div>`
           : ''
       }
       <div class="row">
-        <button type="button" class="p" data-pr-action="gen_ai" ${st.busy ? 'disabled' : ''}>${st.question ? 'Buat Soal Baru (AI)' : 'Mulai dengan Soal AI'}</button>
-        <button type="button" data-pr-action="gen_local" ${st.busy ? 'disabled' : ''}>Pakai Soal Lokal</button>
+        <button type="button" class="p" data-pr-action="gen_ai" ${st.busy ? 'disabled' : ''}>${st.question ? 'Generate New Prompt (AI)' : 'Start with AI Prompt'}</button>
+        <button type="button" data-pr-action="gen_local" ${st.busy ? 'disabled' : ''}>Use Local Prompt</button>
       </div>
     </div>`;
   }
@@ -156,34 +156,32 @@ export function createPracticeController({
   function step1Html() {
     return `${promptBlockHtml()}
     <div class="card">
-      <h3 class="card-title">Langkah 1 — Brainstorming Ide &amp; Pengamatan</h3>
+      <h3 class="card-title">Step 1 — Brainstorming &amp; Initial Observations</h3>
       <p class="m" style="margin:0 0 10px">${
         isWriting
           ? st.part === 'Task 1'
-            ? 'Catat tren utama, angka tertinggi/terendah, perbandingan mencolok, atau tahapan penting yang kamu lihat.'
-            : 'Tulis pendapat awal, 2–3 alasan utama, dan contoh yang terpikir untuk pertanyaan di atas.'
-          : 'Tulis poin-poin singkat yang terpikir untuk menjawab pertanyaan ini (alasan, cerita, contoh, atau kosakata yang ingin dipakai).'
+            ? 'Note down the main trends, highest/lowest figures, key contrasts, or sequential stages you observe in the visual.'
+            : 'Write down your initial stance, 2–3 supporting reasons, and real-world examples that come to mind.'
+          : 'Jot down bullet points, reasons, stories, or key vocabulary you plan to use when answering this prompt.'
       }</p>
-      <textarea id="prBrainstorm_${type}" placeholder="Tulis brainstorming kamu di sini (boleh poin-poin campur Indonesia/Inggris)...">${esc(st.brainstorm)}</textarea>
+      <textarea id="prBrainstorm_${type}" placeholder="Type your brainstorming notes in English here (bullet points or rough ideas)...">${esc(st.brainstorm)}</textarea>
       <div class="row" style="margin-top:12px">
-        <button type="button" class="p" data-pr-action="analyze_brainstorm" ${st.busy ? 'disabled' : ''}>Analisis Brainstorming &amp; Beri Saran →</button>
+        <button type="button" class="p" data-pr-action="analyze_brainstorm" ${st.busy ? 'disabled' : ''}>Analyze Brainstorming &amp; Get Coaching →</button>
       </div>
     </div>`;
   }
 
   function step2Html() {
     const d = st.planData || {};
-    const elevatedHtml = (d.elevated_ideas || [])
-      .map((x) => `<li>${esc(x)}</li>`)
-      .join('');
+    const elevatedHtml = (d.elevated_ideas || []).map((x) => `<li>${esc(x)}</li>`).join('');
     const optsHtml = (d.response_options || [])
       .map((opt) => {
         const isSel = opt.id === st.selectedOptionId;
         const pts = (opt.key_points || []).map((k) => `<li>${esc(k)}</li>`).join('');
         return `<button type="button" class="pr-opt-card ${isSel ? 'on' : ''}" data-pr-opt="${esc(opt.id)}">
-          <div class="row-between"><b>${esc(opt.label)}</b><span class="pill">${isSel ? '✓ Dipilih' : 'Pilih Opsi Ini'}</span></div>
+          <div class="row-between"><b>${esc(opt.label)}</b><span class="pill">${isSel ? '✓ Selected' : 'Select Approach'}</span></div>
           <div style="margin-top:6px;font-size:14px">${esc(opt.angle_summary)}</div>
-          ${opt.why_high_band ? `<div class="m" style="margin-top:4px"><b>Kenapa kuat:</b> ${esc(opt.why_high_band)}</div>` : ''}
+          ${opt.why_high_band ? `<div class="m" style="margin-top:4px"><b>Why it scores high:</b> ${esc(opt.why_high_band)}</div>` : ''}
           ${pts ? `<ul class="rpt-list" style="margin-top:6px">${pts}</ul>` : ''}
         </button>`;
       })
@@ -195,11 +193,11 @@ export function createPracticeController({
         const starters = (f.starter_phrases || []).map((s) => `<span class="pill">${esc(s)}</span>`).join('');
         return `<div class="rpt-qa">
           <div class="rpt-qa-q">${idx + 1}. ${esc(f.title)}</div>
-          <div class="rpt-qa-lbl">Yang Harus Dilakukan</div>
+          <div class="rpt-qa-lbl">What to Do in This Section</div>
           <p class="rpt-qa-txt">${esc(f.what_to_do)}</p>
-          ${f.avoid_mistakes ? `<div class="rpt-qa-lbl">Hindari Kesalahan Ini</div><p class="rpt-qa-txt del">${esc(f.avoid_mistakes)}</p>` : ''}
-          ${formulas ? `<div class="rpt-qa-lbl">Rumus Kalimat</div><ul class="rpt-list">${formulas}</ul>` : ''}
-          ${starters ? `<div class="rpt-qa-lbl">Starter Phrases</div><div class="row" style="gap:6px;margin-top:4px">${starters}</div>` : ''}
+          ${f.avoid_mistakes ? `<div class="rpt-qa-lbl">Common Mistakes to Avoid</div><p class="rpt-qa-txt del">${esc(f.avoid_mistakes)}</p>` : ''}
+          ${formulas ? `<div class="rpt-qa-lbl">Sentence Formulas</div><ul class="rpt-list">${formulas}</ul>` : ''}
+          ${starters ? `<div class="rpt-qa-lbl">Useful Starter Phrases</div><div class="row" style="gap:6px;margin-top:4px">${starters}</div>` : ''}
         </div>`;
       })
       .join('');
@@ -210,22 +208,22 @@ export function createPracticeController({
 
     return `${promptBlockHtml()}
     <div class="card">
-      <h3 class="card-title">Langkah 2 — Saran Pelatih, Pilihan Pendekatan, Kerangka &amp; Rumus</h3>
+      <h3 class="card-title">Step 2 — Coach Feedback, Strategy Options, Framework &amp; Formulas</h3>
       <div class="coach-box">${esc(d.brainstorm_feedback || '')}</div>
-      ${elevatedHtml ? `<div class="rpt-sec"><h3>Saran &amp; Gambaran di Atas Rata-Rata</h3><ul class="rpt-list">${elevatedHtml}</ul></div>` : ''}
+      ${elevatedHtml ? `<div class="rpt-sec"><h3>Above-Average Ideas &amp; Angles</h3><ul class="rpt-list">${elevatedHtml}</ul></div>` : ''}
       <div class="rpt-sec">
-        <h3>Pilih Pendekatan Jawaban yang Ingin Kamu Bangun</h3>
+        <h3>Choose the Answer Strategy You Want to Build</h3>
         <div class="pr-opt-grid">${optsHtml}</div>
       </div>
       <div class="rpt-sec">
-        <h3>Kerangka Jawaban Detail (Pelajari Polanya Sebelum Menulis/Menjawab)</h3>
+        <h3>Detailed Section-by-Section Framework (Learn the Blueprint First)</h3>
         ${frameworkHtml}
       </div>
-      ${renderFormulasTable(d.grammar_formulas, 'Rumus Bahasa (Kata X Bertemu Kata Y)')}
-      ${collRows ? `<div class="rpt-sec"><h3>Collocation &amp; Kosakata Kunci</h3><table class="rpt-tbl"><thead><tr><th>Collocation</th><th>Makna &amp; Pakai</th><th>Contoh</th></tr></thead><tbody>${collRows}</tbody></table></div>` : ''}
+      ${renderFormulasTable(d.grammar_formulas, 'Grammar &amp; Word-Combination Formulas (Word X + Word Y)')}
+      ${collRows ? `<div class="rpt-sec"><h3>Key Collocations &amp; Academic Vocabulary</h3><table class="rpt-tbl"><thead><tr><th>Collocation</th><th>Meaning &amp; Usage</th><th>Example</th></tr></thead><tbody>${collRows}</tbody></table></div>` : ''}
       <div class="row-between" style="margin-top:16px">
         <button type="button" class="ghost" data-pr-step="1">← Edit Brainstorming</button>
-        <button type="button" class="p" data-pr-action="go_step3">Lanjut Bangun Jawaban Bagian per Bagian →</button>
+        <button type="button" class="p" data-pr-action="go_step3">Proceed to Section-by-Section Builder →</button>
       </div>
     </div>`;
   }
@@ -237,32 +235,32 @@ export function createPracticeController({
       .join('');
     return `<div class="pr-sec-fb ${fb.meets_target ? 'ok-box' : 'rev-box'}">
       <div class="row-between">
-        <b>${fb.meets_target ? '✓ Memenuhi Target Band' : 'Perlu Revisi'} ${fb.estimated_band ? `(Est. Band ${esc(fb.estimated_band)})` : ''}</b>
+        <b>${fb.meets_target ? '✓ Meets Target Band' : 'Needs Revision'} ${fb.estimated_band ? `(Est. Band ${esc(fb.estimated_band)})` : ''}</b>
       </div>
       <p class="rpt-qa-txt" style="margin-top:6px">${esc(fb.coaching_feedback || '')}</p>
-      ${fb.next_revision_tip ? `<div class="m" style="margin-top:6px"><b>Saran Perbaikan:</b> ${esc(fb.next_revision_tip)}</div>` : ''}
-      ${fixes ? `<table class="rpt-tbl" style="margin-top:8px"><thead><tr><th>Tertulis</th><th>Perbaikan</th><th>Alasan Detail</th></tr></thead><tbody>${fixes}</tbody></table>` : ''}
-      ${renderFormulasTable(fb.grammar_formulas, 'Rumus Perbaikan untuk Bagian Ini')}
+      ${fb.next_revision_tip ? `<div class="m" style="margin-top:6px"><b>Revision Tip:</b> ${esc(fb.next_revision_tip)}</div>` : ''}
+      ${fixes ? `<table class="rpt-tbl" style="margin-top:8px"><thead><tr><th>Original</th><th>Suggested Fix</th><th>Detailed Reason</th></tr></thead><tbody>${fixes}</tbody></table>` : ''}
+      ${renderFormulasTable(fb.grammar_formulas, 'Grammar Formulas for This Section')}
     </div>`;
   }
 
   function step3Html() {
     const chosenLabel = getSelectedOptionLabel();
     const overallBox = st.checkSummary
-      ? `<div class="coach-box"><b>Evaluasi Keseluruhan (${st.checkSummary.ready_to_finish ? 'Siap Diselesaikan!' : 'Terus Poles Hingga Sesuai Target'} · Est. Band ${esc(st.checkSummary.estimated_overall_band || '-')}):</b> ${esc(st.checkSummary.overall_coaching || '')}</div>`
+      ? `<div class="coach-box"><b>Overall Progress (${st.checkSummary.ready_to_finish ? 'Ready to Finalize!' : 'Keep Refining Toward Target'} · Est. Band ${esc(st.checkSummary.estimated_overall_band || '-')}):</b> ${esc(st.checkSummary.overall_coaching || '')}</div>`
       : '';
 
     const sectionCards = st.sections
       .map((s, idx) => {
         const fb = s.feedback;
         const badgeCls = fb ? (fb.meets_target ? 'ok' : 'warn') : '';
-        const badgeTxt = fb ? (fb.meets_target ? `✓ Memenuhi Target (${fb.estimated_band || '-'})` : `Perlu Revisi (${fb.estimated_band || '-'})`) : 'Belum Dicek';
+        const badgeTxt = fb ? (fb.meets_target ? `✓ Meets Target (${fb.estimated_band || '-'})` : `Needs Revision (${fb.estimated_band || '-'})`) : 'Not Checked Yet';
         const formulas = (s.sentence_formulas || []).map((f) => `<li><code>${esc(f)}</code></li>`).join('');
         const isRecActive = st.activeRecKey === s.key;
         const recHtml = !isWriting
           ? `<div class="row" style="margin-top:8px">
-              <button type="button" class="${isRecActive ? 'danger' : ''}" data-pr-rec="${esc(s.key)}">${isRecActive ? '■ Stop Rekam Bagian Ini' : s.audioBase64 ? '● Rekam Ulang Suara' : '● Rekam Suara Latihan (Opsional)'}</button>
-              ${s.durationSec ? `<span class="m">Audio tersimpan (${s.durationSec} dtk)</span>` : ''}
+              <button type="button" class="${isRecActive ? 'danger' : ''}" data-pr-rec="${esc(s.key)}">${isRecActive ? '■ Stop Recording' : s.audioBase64 ? '● Re-record Practice Audio' : '● Record Practice Audio (Optional)'}</button>
+              ${s.durationSec ? `<span class="m">Audio saved (${s.durationSec}s)</span>` : ''}
             </div>
             ${s.clipUrl ? `<audio controls src="${esc(s.clipUrl)}"></audio>` : ''}`
           : '';
@@ -273,11 +271,11 @@ export function createPracticeController({
             <span class="pill ${badgeCls}">${esc(badgeTxt)}</span>
           </div>
           <p class="m" style="margin:6px 0">${esc(s.what_to_do)}</p>
-          ${formulas ? `<details class="pr-hint"><summary>Lihat Rumus &amp; Starter Phrases</summary><ul class="rpt-list">${formulas}</ul></details>` : ''}
-          <textarea data-pr-draft="${esc(s.key)}" style="min-height:115px;margin-top:8px" placeholder="${isWriting ? `Tulis ${s.title} di sini...` : `Ketik draf atau poin jawaban lisan untuk ${s.title}...`}">${esc(s.draft)}</textarea>
+          ${formulas ? `<details class="pr-hint"><summary>View Sentence Formulas &amp; Starters</summary><ul class="rpt-list">${formulas}</ul></details>` : ''}
+          <textarea data-pr-draft="${esc(s.key)}" style="min-height:115px;margin-top:8px" placeholder="${isWriting ? `Write your ${s.title} in English here...` : `Draft or outline your spoken response for ${s.title} in English...`}">${esc(s.draft)}</textarea>
           ${recHtml}
           <div class="row" style="margin-top:10px">
-            <button type="button" data-pr-check="${esc(s.key)}" ${st.busy ? 'disabled' : ''}>Cek Bagian Ini</button>
+            <button type="button" data-pr-check="${esc(s.key)}" ${st.busy ? 'disabled' : ''}>Check This Section</button>
           </div>
           ${sectionFeedbackHtml(fb)}
         </div>`;
@@ -290,18 +288,18 @@ export function createPracticeController({
     <div class="card">
       <div class="row-between">
         <div>
-          <h3 class="card-title">Langkah 3 — Bangun Jawaban Bagian per Bagian</h3>
-          ${chosenLabel ? `<div class="m">Pendekatan dipilih: <b>${esc(chosenLabel)}</b></div>` : ''}
+          <h3 class="card-title">Step 3 — Build Your Answer Section by Section</h3>
+          ${chosenLabel ? `<div class="m">Selected strategy: <b>${esc(chosenLabel)}</b></div>` : ''}
         </div>
-        <button type="button" class="ghost" data-pr-step="2">← Lihat Kerangka &amp; Rumus</button>
+        <button type="button" class="ghost" data-pr-step="2">← Review Framework &amp; Formulas</button>
       </div>
       ${overallBox}
     </div>
     ${sectionCards}
     <div class="card">
       <div class="row-between">
-        <button type="button" data-pr-action="check_all" ${st.busy || !hasDraft ? 'disabled' : ''}>Cek Semua Bagian Sekaligus</button>
-        <button type="button" class="p" data-pr-action="finalize" ${st.busy || !hasDraft ? 'disabled' : ''}>Selesaikan Latihan &amp; Lihat Panduan Akhir →</button>
+        <button type="button" data-pr-action="check_all" ${st.busy || !hasDraft ? 'disabled' : ''}>Check All Sections</button>
+        <button type="button" class="p" data-pr-action="finalize" ${st.busy || !hasDraft ? 'disabled' : ''}>Finish Practice &amp; View Final Guide →</button>
       </div>
     </div>`;
   }
@@ -309,27 +307,27 @@ export function createPracticeController({
   function step4Html() {
     const r = st.finalReport;
     if (!r) return '';
-    const reportHtml = renderReviewCard(r, `${st.part} · ${st.actualTopic || st.topic} (Latihan Terpandu)`, {
+    const reportHtml = renderReviewCard(r, `${st.part} · ${st.actualTopic || st.topic} (Guided Practice)`, {
       modeLabel: isWriting ? 'IELTS Writing Guided Practice' : 'IELTS Speaking Guided Practice',
       questionText: st.question,
       candidateText: r.assembled_answer || st.sections.map((s) => s.draft).filter(Boolean).join('\n\n'),
       visual: st.imageDataUrl ? null : st.visual,
-      sourceLabel: st.imageDataUrl ? 'Gambar Soal Kandidat' : st.sourceLabel,
+      sourceLabel: st.imageDataUrl ? 'Uploaded Candidate Chart' : st.sourceLabel,
       groundingSources: st.imageDataUrl ? [] : st.groundingSources,
       imageUrl: st.imageDataUrl || undefined,
     });
     return `${reportHtml}
     <div class="row no-print" style="margin-top:12px">
-      <button type="button" class="p" data-pr-step="3">← Kembali Revisi Bagian</button>
-      <button type="button" data-pr-action="new_prompt">Latihan Soal Baru</button>
-      <button type="button" data-pr-action="print">Print / Simpan PDF</button>
+      <button type="button" class="p" data-pr-step="3">← Back to Revise Sections</button>
+      <button type="button" data-pr-action="new_prompt">Practice New Prompt</button>
+      <button type="button" data-pr-action="print">Print / Save PDF</button>
     </div>`;
   }
 
   function render() {
     if (!container) return;
     const statusBar = st.busy
-      ? `<div class="card m">Pelatih IELTS sedang menganalisis input kamu...</div>`
+      ? `<div class="card m">Your IELTS Coach is analyzing your work...</div>`
       : st.error
         ? `<div class="card del">${esc(st.error)}</div>`
         : '';
@@ -364,15 +362,15 @@ export function createPracticeController({
         if (isWriting) {
           const arr = Q.writing?.[st.part] || [];
           st.question = arr[Math.floor(Math.random() * arr.length)] || 'Some people think governments should invest more in public services. Discuss both views and give your opinion.';
-          st.actualTopic = 'Bank Soal Lokal';
+          st.actualTopic = 'Local Prompt Bank';
         } else {
           const list = Q.speaking?.[st.part] || [];
           const picked = list[Math.floor(Math.random() * list.length)];
           if (picked && typeof picked === 'object' && Array.isArray(picked.questions)) {
-            st.actualTopic = picked.topic || 'Bank Soal Lokal';
+            st.actualTopic = picked.topic || 'Local Prompt Bank';
             st.question = picked.questions[0] || '';
           } else {
-            st.actualTopic = 'Bank Soal Lokal';
+            st.actualTopic = 'Local Prompt Bank';
             st.question = String(picked || 'What do you enjoy doing in your free time and why?');
           }
         }
@@ -393,7 +391,7 @@ export function createPracticeController({
       resetPracticeProgress({ keepPrompt: true });
       if (!isWriting && st.question) speakExaminer(st.question, false);
     } catch (e) {
-      st.error = `Gagal menyiapkan soal: ${e.message}`;
+      st.error = `Failed to prepare prompt: ${e.message}`;
     } finally {
       st.busy = false;
       render();
@@ -421,7 +419,7 @@ export function createPracticeController({
       st.selectedOptionId = res.response_options?.[0]?.id || '';
       st.sections = (res.framework || []).map((f, idx) => ({
         key: f.key || `sec_${idx + 1}`,
-        title: f.title || `Bagian ${idx + 1}`,
+        title: f.title || `Section ${idx + 1}`,
         what_to_do: f.what_to_do || '',
         avoid_mistakes: f.avoid_mistakes || '',
         sentence_formulas: f.sentence_formulas || [],
@@ -435,7 +433,7 @@ export function createPracticeController({
       }));
       st.step = 2;
     } catch (e) {
-      st.error = `Gagal menganalisis brainstorming: ${e.message}`;
+      st.error = `Failed to analyze brainstorming: ${e.message}`;
     } finally {
       st.busy = false;
       render();
@@ -474,7 +472,7 @@ export function createPracticeController({
         if (match) match.feedback = fb;
       }
     } catch (e) {
-      st.error = `Gagal mengecek jawaban: ${e.message}`;
+      st.error = `Failed to check draft: ${e.message}`;
     } finally {
       st.busy = false;
       render();
@@ -511,7 +509,7 @@ export function createPracticeController({
       st.finalReport = res;
       st.step = 4;
     } catch (e) {
-      st.error = `Gagal menyelesaikan latihan: ${e.message}`;
+      st.error = `Failed to finalize practice: ${e.message}`;
     } finally {
       st.busy = false;
       render();
@@ -558,7 +556,7 @@ export function createPracticeController({
       rec.start();
       render();
     } catch (e) {
-      st.error = `Mikrofon gagal: ${e.message}`;
+      st.error = `Microphone error: ${e.message}`;
       render();
     }
   }
@@ -608,11 +606,11 @@ export function createPracticeController({
               part: st.part,
             });
             st.question = res.question;
-            st.actualTopic = res.topic || 'Gambar Pilihan Kandidat';
-          } catch (e) {
+            st.actualTopic = res.topic || 'Uploaded Candidate Chart';
+          } catch {
             st.question =
               'The visual information below presents data for IELTS Academic Writing Task 1.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.';
-            st.actualTopic = 'Gambar Pilihan Kandidat';
+            st.actualTopic = 'Uploaded Candidate Chart';
           } finally {
             st.busy = false;
             resetPracticeProgress({ keepPrompt: true });

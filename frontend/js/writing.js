@@ -36,6 +36,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
   }
 
   function showWorkView() {
+    if (wrMode !== 'sim') return;
     $('wrWork').hidden = false;
     $('wrResultView').hidden = true;
     $('wrResultView').innerHTML = '';
@@ -43,6 +44,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
   }
 
   function showResultView(html) {
+    if (wrMode !== 'sim') return;
     $('wrWork').hidden = true;
     $('wrResultView').hidden = false;
     $('wrResultView').innerHTML = html;
@@ -80,6 +82,10 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
     $('wrTm').className = 'big';
 
     wrTmr = setInterval(() => {
+      if (wrMode !== 'sim') {
+        wrStopT();
+        return;
+      }
       const rem = sec - Math.floor((Date.now() - wrT0) / 1000);
       $('wrTm').textContent = fmt(rem);
       $('wrTm').className = 'big' + (rem <= 30 ? ' low' : rem <= 120 ? ' warn' : '');
@@ -98,6 +104,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
   }
 
   function resetForNewAttempt() {
+    if (wrMode !== 'sim') return;
     wrTimeExpired = false;
     wrSubmitting = false;
     setEditorLocked(false);
@@ -108,6 +115,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
   }
 
   function wrPickLocal(note) {
+    if (wrMode !== 'sim') return;
     const Q = getLocalBank();
     const part = $('wrPart').value;
     const arr = (Q.writing || {})[part] || [];
@@ -126,6 +134,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
   }
 
   async function wrPickAI() {
+    if (wrMode !== 'sim') return;
     const part = $('wrPart').value;
     const topic = $('wrTopic').value;
     $('wrUploadBox').hidden = part !== 'Task 1';
@@ -138,6 +147,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
 
     try {
       const j = await api.generateQuestion({ type: 'writing', part, topic, avoidQuestion: wrCur });
+      if (wrMode !== 'sim') return;
       wrCur = j.question;
       wrCurTopic = j.topic || topic;
       wrVisual = j.visual || null;
@@ -157,6 +167,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
       clearWrImage();
       resetForNewAttempt();
     } catch (e) {
+      if (wrMode !== 'sim') return;
       wrPickLocal(`Fallback bank soal lokal (${e.message})`);
     } finally {
       $('wrGen').disabled = false;
@@ -398,7 +409,7 @@ export function createWritingModule(getLocalBank, onRouteChange = () => {}, getT
 
   function loadFromHistory(item) {
     setMode('sim', { updateRoute: false });
-    const cleanPart = String(item.part || '').replace(/\s*\(Latihan\)\s*$/i, '').trim();
+    const cleanPart = String(item.part || '').replace(/\s*\((Latihan|Guided Practice)\)\s*$/i, '').trim();
     const part = WR_LIMIT[cleanPart] ? cleanPart : 'Task 1';
     $('wrPart').value = part;
     wrCur = item.question || '';

@@ -576,12 +576,13 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
     sp.frameIdx = 0;
     sp.phase = 'idle';
     $('spTest').hidden = true;
-    $('spSetup').hidden = false;
+    $('spSetup').hidden = spMode !== 'sim';
     $('spOut').innerHTML = '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   $('spStart').onclick = async () => {
+    if (spMode !== 'sim') return;
     const scope = $('spScope').value;
     sp.evalMode = $('spEvalMode').value;
     sp.autoRec = $('spAutoRec').checked;
@@ -615,6 +616,14 @@ export function createSpeakingModule(getLocalBank, onRouteChange = () => {}, get
     } catch (e) {
       sp.pack = localSpeakingPack($('spTopic').value);
       $('spSetupSt').textContent = `Memakai soal lokal (${e.message})`;
+    }
+
+    if (spMode !== 'sim') {
+      cleanupMedia();
+      sp.active = false;
+      $('spStart').disabled = false;
+      $('spSetupSt').textContent = '';
+      return;
     }
 
     sp.active = true;

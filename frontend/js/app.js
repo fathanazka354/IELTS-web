@@ -89,7 +89,7 @@ async function handleRetestFromHistory(item) {
       }
     }
   } else {
-    const cleanPart = String(item.part || '').replace(/\s*\(Latihan\)\s*$/i, '').trim();
+    const cleanPart = String(item.part || '').replace(/\s*\((Latihan|Guided Practice)\)\s*$/i, '').trim();
     const pName = PART_CFG[cleanPart] ? cleanPart : 'Part 1';
     const qs = extractQs(item.result, item.question);
     if (qs.length) {

@@ -2,31 +2,31 @@ import { esc, formatReportDate } from './utils.js';
 import { playBtnHtml } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 
-export function renderFormulasTable(formulas = [], heading = 'Rumus Bahasa &amp; Kombinasi Kata') {
+export function renderFormulasTable(formulas = [], heading = 'Grammar &amp; Word-Combination Formulas') {
   const rows = (formulas || [])
     .filter((f) => f && (f.pattern || f.rule))
     .map(
       (f) => `<tr>
-        <td><b>${esc(f.pattern || '-')}</b>${f.avoid ? `<div class="m" style="margin-top:4px"><span class="del">Hindari:</span> ${esc(f.avoid)}</div>` : ''}</td>
+        <td><b>${esc(f.pattern || '-')}</b>${f.avoid ? `<div class="m" style="margin-top:4px"><span class="del">Avoid:</span> ${esc(f.avoid)}</div>` : ''}</td>
         <td>${esc(f.rule || '-')}</td>
         <td>${esc(f.example || '-')} ${f.example ? playBtnHtml(f.example, '🔊', 0.9) : ''}</td>
       </tr>`
     )
     .join('');
   if (!rows) return '';
-  return `<div class="rpt-sec"><h3>${heading}</h3><table class="rpt-tbl"><thead><tr><th>Rumus / Pola</th><th>Aturan Pemakaian</th><th>Contoh Kalimat</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="rpt-sec"><h3>${heading}</h3><table class="rpt-tbl"><thead><tr><th>Formula / Pattern</th><th>Usage Rule</th><th>Example Sentence</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 export function renderMemorizationBox(advice) {
   if (!advice || typeof advice !== 'object') return '';
   const items = Array.isArray(advice.what_to_remember) ? advice.what_to_remember.filter(Boolean) : [];
   return `<div class="rpt-sec">
-    <h3>Panduan Menghafal vs Pemahaman</h3>
+    <h3>Memorization vs. Natural Understanding Guide</h3>
     <div class="coach-box">
-      ${advice.should_memorize ? `<div><b>Perlu Dihafal atau Tidak?</b> ${esc(advice.should_memorize)}</div>` : ''}
-      ${advice.what_not_to_memorize ? `<div style="margin-top:6px"><b class="del">Jangan Dihafal Kata-per-Kata:</b> ${esc(advice.what_not_to_memorize)}</div>` : ''}
-      ${items.length ? `<div style="margin-top:6px"><b class="ok">Yang Sebaiknya Diingat/Dilatih:</b><ul class="rpt-list">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
-      ${advice.practice_routine ? `<div style="margin-top:6px"><b>Cara Latihan Lanjut:</b> ${esc(advice.practice_routine)}</div>` : ''}
+      ${advice.should_memorize ? `<div><b>Should You Memorize This?</b> ${esc(advice.should_memorize)}</div>` : ''}
+      ${advice.what_not_to_memorize ? `<div style="margin-top:6px"><b class="del">Do NOT Memorize Word-for-Word:</b> ${esc(advice.what_not_to_memorize)}</div>` : ''}
+      ${items.length ? `<div style="margin-top:6px"><b class="ok">What to Internalize &amp; Practice:</b><ul class="rpt-list">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+      ${advice.practice_routine ? `<div style="margin-top:6px"><b>Recommended Practice Routine:</b> ${esc(advice.practice_routine)}</div>` : ''}
     </div>
   </div>`;
 }
@@ -41,9 +41,9 @@ export function renderReadingRecommendations(recs = [], groundingSources = []) {
         ? `<div class="row" style="gap:6px;margin-top:6px">${r.key_vocab.map((v) => `<span class="pill">${esc(v)}</span>`).join('')}</div>`
         : '';
       return `<div class="rpt-qa">
-        <div class="rpt-qa-q">${esc(r.site_name || 'Sumber Akademik')}${r.article_title ? ` — ${esc(r.article_title)}` : ''}</div>
+        <div class="rpt-qa-q">${esc(r.site_name || 'Academic Source')}${r.article_title ? ` — ${esc(r.article_title)}` : ''}</div>
         ${r.why_it_helps ? `<p class="rpt-qa-txt">${esc(r.why_it_helps)}</p>` : ''}
-        ${safeUrl ? `<div class="m" style="margin-top:4px"><a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="ext-link">Buka Sumber / Bacaan ↗</a></div>` : ''}
+        ${safeUrl ? `<div class="m" style="margin-top:4px"><a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="ext-link">Open Website / Article ↗</a></div>` : ''}
         ${vocab}
       </div>`;
     })
@@ -56,9 +56,9 @@ export function renderReadingRecommendations(recs = [], groundingSources = []) {
 
   if (!cards && !extraGrounding) return '';
   return `<div class="rpt-sec">
-    <h3>Rekomendasi Bacaan Website &amp; Artikel Akademik</h3>
+    <h3>Recommended Academic Websites &amp; Articles</h3>
     ${cards}
-    ${extraGrounding ? `<div class="chart-src"><span>Referensi Web Terkait:</span> ${extraGrounding}</div>` : ''}
+    ${extraGrounding ? `<div class="chart-src"><span>Related Web References:</span> ${extraGrounding}</div>` : ''}
   </div>`;
 }
 
@@ -67,7 +67,7 @@ export function renderReportBody(j, opts = {}) {
     arr && arr.length ? `<ul class="rpt-list">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="m">-</p>';
 
   const verdictHtml = j.target_band_verdict
-    ? `<div class="rpt-sec"><div class="coach-box"><b>Evaluasi Target Band:</b> ${esc(j.target_band_verdict)}</div></div>`
+    ? `<div class="rpt-sec"><div class="coach-box"><b>Target Band Evaluation:</b> ${esc(j.target_band_verdict)}</div></div>`
     : '';
 
   const summaryHtml = j.examiner_summary

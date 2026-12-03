@@ -158,7 +158,7 @@ async function finalizePractice(payload) {
     id: Date.now(),
     date: new Date().toISOString(),
     type,
-    part: `${part} (Latihan)`,
+    part: `${part} (Guided Practice)`,
     topic: topic || '',
     targetBand: targetBand || '',
     provider: config.aiProvider,
