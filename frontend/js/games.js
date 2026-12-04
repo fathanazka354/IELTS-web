@@ -64,6 +64,9 @@ export function createGamesModule({
 
   const gm = {
     view: 'hub',
+    hubCategory: 'speed', // 'speed' | 'puzzles' | 'categories'
+    hubWrPart: 'Task 1',
+    showFilters: false,
     selectedPart: isSpeaking ? 'Part 1' : 'Task 1',
     selectedSubType: isSpeaking ? 'Part 1' : 'process',
     selectedTopic: 'random',
@@ -359,52 +362,79 @@ export function createGamesModule({
   function availableGamesList() {
     if (isSpeaking) {
       return [
-        { id: 'speaking_spin', iconName: 'dice', title: '30s Idea Spin', desc: 'Beat the clock with a random prompt, mission constraint, voice/text & Band 6–9 examples.' },
-        { id: 'collocation_match', iconName: 'zap', title: 'Collocation Speed Match', desc: 'Pair natural speaking phrases & X + Y formulas against a 45s timer.' },
-        { id: 'register_duel', iconName: 'target', title: '60s Fluency Duel', desc: 'Upgrade flat Band 5.5 answers into fluent expressions matching your target band.' },
-        { id: 'gap_fill', iconName: 'puzzle', title: 'Model Answer Word-Bridge', desc: 'Drag or tap missing linkers and phrasal verbs into cohesive spoken answers.' },
-        { id: 'order_scramble', iconName: 'layers', title: 'Speaking Flow Scramble', desc: 'Order Cue Card / Part 3 arguments from opening stance to nuanced reflection.' },
-        { id: 'upgrade_spot', iconName: 'search', title: 'Spot & Fix Speaking Flaws', desc: 'Catch common speaking grammar traps ("discuss about", "very like") fast.' },
+        { id: 'speaking_spin', group: 'speed', iconName: 'dice', title: '30s Idea Spin', desc: 'Beat the clock with a random prompt, mission constraint, voice/text & Band 6–9 examples.' },
+        { id: 'collocation_match', group: 'speed', iconName: 'zap', title: 'Collocation Match', desc: 'Pair natural speaking phrases & X + Y formulas against a 45s timer.' },
+        { id: 'register_duel', group: 'speed', iconName: 'target', title: '60s Fluency Duel', desc: 'Upgrade flat Band 5.5 answers into fluent expressions matching your target band.' },
+        { id: 'gap_fill', group: 'puzzles', iconName: 'puzzle', title: 'Word-Bridge Puzzle', desc: 'Drag or tap missing linkers and phrasal verbs into cohesive spoken answers.' },
+        { id: 'order_scramble', group: 'puzzles', iconName: 'layers', title: 'Flow Scramble', desc: 'Order Cue Card / Part 3 arguments from opening stance to nuanced reflection.' },
+        { id: 'upgrade_spot', group: 'puzzles', iconName: 'search', title: 'Spot & Fix Flaws', desc: 'Catch common speaking grammar traps ("discuss about", "very like") fast.' },
       ];
     }
     return [
-      { id: 'collocation_match', iconName: 'zap', title: 'Collocation Speed Match', desc: 'Pair academic verb + noun/preposition formulas against a 45s timer.' },
-      { id: 'register_duel', iconName: 'target', title: '60s Register Duel', desc: 'Shoot academic equivalents for informal Band 5.5 phrases with combo streaks.' },
-      { id: 'overview_hunter', iconName: 'search', title: 'Data Detective: Overview', desc: 'Spot the true Task 1 Overview and compare Band 6.0–9.0 overview samples.' },
-      { id: 'gap_fill', iconName: 'puzzle', title: 'Model Answer Word-Bridge', desc: 'Drag or tap linking, sequencing, and data words into model answers.' },
-      { id: 'order_scramble', iconName: 'layers', title: 'Cohesion Order Scramble', desc: 'Reorder shuffled paragraphs or PEEL sentences into logical IELTS flow.' },
-      { id: 'upgrade_spot', iconName: 'sparkles', title: 'Spot & Upgrade Errors', desc: 'Fix subtle Task 1 & 2 grammar errors ("despite of") and learn X + Y formulas.' },
+      { id: 'collocation_match', group: 'speed', iconName: 'zap', title: 'Collocation Match', desc: 'Pair academic verb + noun/preposition formulas against a 45s timer.' },
+      { id: 'register_duel', group: 'speed', iconName: 'target', title: '60s Register Duel', desc: 'Shoot academic equivalents for informal Band 5.5 phrases with combo streaks.' },
+      { id: 'overview_hunter', group: 'puzzles', iconName: 'search', title: 'Overview Hunter', desc: 'Spot the true Task 1 Overview and compare Band 6.0–9.0 overview samples.' },
+      { id: 'gap_fill', group: 'puzzles', iconName: 'puzzle', title: 'Word-Bridge Puzzle', desc: 'Drag or tap linking, sequencing, and data words into model answers.' },
+      { id: 'order_scramble', group: 'puzzles', iconName: 'layers', title: 'Order Scramble', desc: 'Reorder shuffled paragraphs or PEEL sentences into logical IELTS flow.' },
+      { id: 'upgrade_spot', group: 'puzzles', iconName: 'sparkles', title: 'Spot & Upgrade', desc: 'Fix subtle Task 1 & 2 grammar errors ("despite of") and learn X + Y formulas.' },
     ];
   }
 
   function hubHtml() {
-    const gamesHtml = availableGamesList()
-      .map(
-        (g) => `<button type="button" class="pr-opt-card" data-open-game="${esc(g.id)}">
-          <div class="row" style="gap:7px">${icon(g.iconName, 16)}<b>${esc(g.title)}</b></div>
-          <span class="m" style="margin-top:6px">${esc(g.desc)}</span>
-        </button>`
-      )
-      .join('');
+    const allGames = availableGamesList();
+    const renderGamesGrid = (group) =>
+      allGames
+        .filter((g) => g.group === group)
+        .map(
+          (g) => `<button type="button" class="pr-opt-card" data-open-game="${esc(g.id)}">
+            <div class="row" style="gap:7px">${icon(g.iconName, 16)}<b>${esc(g.title)}</b></div>
+            <span class="m" style="margin-top:6px">${esc(g.desc)}</span>
+          </button>`
+        )
+        .join('');
+
+    const catTabsHtml = `<div class="nav-tabs" role="tablist" aria-label="Game Categories">
+      <button type="button" class="${gm.hubCategory === 'speed' ? 'on' : ''}" data-hub-cat="speed">${icon('zap', 14)} Speed &amp; Fluency</button>
+      <button type="button" class="${gm.hubCategory === 'puzzles' ? 'on' : ''}" data-hub-cat="puzzles">${icon('puzzle', 14)} Puzzles &amp; Analysis</button>
+      <button type="button" class="${gm.hubCategory === 'categories' ? 'on' : ''}" data-hub-cat="categories">${icon('layers', 14)} By IELTS Category</button>
+    </div>`;
 
     const preStartBar = `<div class="card">
       <div class="row-between">
         <div>
-          <h2 class="card-title">${esc(isSpeaking ? 'Speaking Categories & Interactive Games' : 'Writing Categories & Interactive Games')}</h2>
-          <p class="m" style="margin:0">Choose your target band (6.0–9.0) before playing, then pick a game or category below.</p>
+          <h2 class="card-title">${esc(isSpeaking ? 'Speaking Games & Categories' : 'Writing Games & Categories')}</h2>
+          <p class="m" style="margin:0">Pick your Target Band (6.0–9.0), then browse by game category.</p>
         </div>
         ${statsBarHtml()}
       </div>
-      <div class="row" style="margin-top:12px">
-        <select id="gmHubBand" aria-label="Target Band">${renderBandOptions(gm.targetBand, { includeEmpty: false, prefix: 'Target Band ' })}</select>
-        <select id="gmHubTopic" aria-label="Topic">
-          <option value="random" ${gm.selectedTopic === 'random' ? 'selected' : ''}>Topic: Random</option>
-          ${(getTopics() || []).map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-        </select>
+      <div class="form-grid" style="margin:12px 0 10px">
+        <div class="opt">
+          <label for="gmHubBand">Target Band</label>
+          <select id="gmHubBand">${renderBandOptions(gm.targetBand, { includeEmpty: false, prefix: 'Target Band ' })}</select>
+        </div>
+        <div class="opt">
+          <label for="gmHubTopic">Topic</label>
+          <select id="gmHubTopic">
+            <option value="random" ${gm.selectedTopic === 'random' ? 'selected' : ''}>Topic: Random</option>
+            ${(getTopics() || []).map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+          </select>
+        </div>
       </div>
+      ${catTabsHtml}
     </div>`;
 
-    if (isSpeaking) {
+    let sectionHtml = '';
+    if (gm.hubCategory === 'speed') {
+      sectionHtml = `<div class="card">
+        <h3 class="card-title">Speed &amp; Fluency Challenges</h3>
+        <div class="gm-games-grid" style="margin-top:10px">${renderGamesGrid('speed')}</div>
+      </div>`;
+    } else if (gm.hubCategory === 'puzzles') {
+      sectionHtml = `<div class="card">
+        <h3 class="card-title">Structure Puzzles &amp; Error Analysis</h3>
+        <div class="gm-games-grid" style="margin-top:10px">${renderGamesGrid('puzzles')}</div>
+      </div>`;
+    } else if (isSpeaking) {
       const catCards = SPEAKING_CATEGORIES.map(
         (c) => `<div class="gm-cat-card">
           <div class="gm-cat-title">${esc(c.label)}</div>
@@ -414,46 +444,38 @@ export function createGamesModule({
           </div>
         </div>`
       ).join('');
-
-      return `${preStartBar}
-      <div class="card">
-        <h3 class="card-title">Interactive Speaking Games</h3>
-        <div class="gm-games-grid" style="margin-top:10px">${gamesHtml}</div>
-      </div>
-      <div class="card">
-        <h3 class="card-title">Speaking Practice Categories</h3>
+      sectionHtml = `<div class="card">
+        <h3 class="card-title">Speaking Categories</h3>
+        <div class="gm-cat-grid">${catCards}</div>
+      </div>`;
+    } else {
+      const subs = getSubtypes() || FALLBACK_WRITING_SUBTYPES;
+      const activeList = subs[gm.hubWrPart] || [];
+      const defaultGame = gm.hubWrPart === 'Task 1' ? 'overview_hunter' : 'collocation_match';
+      const catCards = activeList
+        .map(
+          (cat) => `<div class="gm-cat-card">
+            <div class="gm-cat-title">${esc(cat.label)}</div>
+            <div class="m" style="margin:4px 0 10px">${esc(cat.desc)}</div>
+            <div class="row">
+              <button type="button" class="p" data-cat-play="${esc(defaultGame)}" data-part="${esc(gm.hubWrPart)}" data-sub="${esc(cat.id)}">${icon('gamepad', 15)} Play Games</button>
+            </div>
+          </div>`
+        )
+        .join('');
+      sectionHtml = `<div class="card">
+        <div class="row-between">
+          <h3 class="card-title">Writing Categories</h3>
+          <div class="nav-tabs">
+            <button type="button" class="${gm.hubWrPart === 'Task 1' ? 'on' : ''}" data-hub-wrpart="Task 1">Task 1 (Charts &amp; Maps)</button>
+            <button type="button" class="${gm.hubWrPart === 'Task 2' ? 'on' : ''}" data-hub-wrpart="Task 2">Task 2 (Essays)</button>
+          </div>
+        </div>
         <div class="gm-cat-grid">${catCards}</div>
       </div>`;
     }
 
-    const subs = getSubtypes() || FALLBACK_WRITING_SUBTYPES;
-    const renderCards = (partName, list) =>
-      (list || [])
-        .map((cat) => {
-          const defaultGame = partName === 'Task 1' ? 'overview_hunter' : 'collocation_match';
-          return `<div class="gm-cat-card">
-            <div class="gm-cat-title">${esc(cat.label)}</div>
-            <div class="m" style="margin:4px 0 10px">${esc(cat.desc)}</div>
-            <div class="row">
-              <button type="button" class="p" data-cat-play="${esc(defaultGame)}" data-part="${esc(partName)}" data-sub="${esc(cat.id)}">${icon('gamepad', 15)} Play Games</button>
-            </div>
-          </div>`;
-        })
-        .join('');
-
-    return `${preStartBar}
-    <div class="card">
-      <h3 class="card-title">Interactive Writing Games</h3>
-      <div class="gm-games-grid" style="margin-top:10px">${gamesHtml}</div>
-    </div>
-    <div class="card">
-      <h3 class="card-title">Writing Task 1 — Choose Chart / Diagram Category</h3>
-      <div class="gm-cat-grid">${renderCards('Task 1', subs['Task 1'])}</div>
-    </div>
-    <div class="card">
-      <h3 class="card-title">Writing Task 2 — Choose Essay Category</h3>
-      <div class="gm-cat-grid">${renderCards('Task 2', subs['Task 2'])}</div>
-    </div>`;
+    return preStartBar + sectionHtml;
   }
 
   function gameToolbarHtml(title, { showTimer = false } = {}) {
@@ -467,38 +489,51 @@ export function createGamesModule({
         (g) => `<button type="button" class="btn-sm ${gm.view === g.id ? 'p' : ''}" data-open-game="${esc(g.id)}">${icon(g.iconName, 14)}${esc(g.title)}</button>`
       )
       .join('');
+    const subLabel = subs.find((s) => s.id === gm.selectedSubType)?.label || gm.selectedSubType || gm.selectedPart;
 
     return `<div class="card no-print">
       <div class="row-between">
         <div class="row">
-          <button type="button" class="ghost gm-toolbar-controls" data-gm-back="1">${icon('arrow-left', 15)} Categories &amp; Games</button>
+          <button type="button" class="ghost btn-sm gm-toolbar-controls" data-gm-back="1">${icon('arrow-left', 14)} Hub</button>
           <b>${esc(title)}</b>
         </div>
         <div class="row">
           ${showTimer ? `<span class="timer-chip">${icon('clock', 14)}<span id="gmTimerVal" class="big">${fmt(gm.timerRem)}</span></span>` : ''}
-          ${statsBarHtml()}
-          ${focusBtnHtml()}
+          ${focusBtnHtml('ghost btn-sm')}
         </div>
       </div>
       <div class="gm-toolbar-controls">
-        <div class="row" style="margin-top:10px">${gameTabs}</div>
-        <div class="row" style="margin-top:10px">
-          <select id="gmPart">
-            ${parts.map((p) => `<option value="${esc(p)}" ${gm.selectedPart === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-          </select>
-          <select id="gmSub">
-            ${subs.map((s) => `<option value="${esc(s.id)}" ${gm.selectedSubType === s.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
-          </select>
-          <select id="gmBand" aria-label="Target Band">
-            ${renderBandOptions(gm.targetBand, { includeEmpty: false, prefix: 'Band ' })}
-          </select>
-          <select id="gmTopic">
-            <option value="random" ${gm.selectedTopic === 'random' ? 'selected' : ''}>Topic: Random</option>
-            ${topics.map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-          </select>
-          <button type="button" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next Built-in</button>
-          <button type="button" class="p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} Generate AI Game`}</button>
+        <div class="scroll-strip" style="margin-top:10px">${gameTabs}</div>
+        <div class="row-between" style="margin-top:10px">
+          <div class="scroll-strip">
+            ${statsBarHtml()}
+            <span class="pill">${esc(gm.selectedPart)} · ${esc(subLabel)} · Band ${esc(gm.targetBand)}</span>
+          </div>
+          <div class="row">
+            <button type="button" class="btn-sm" data-gm-filters="1">${icon('sliders', 14)} ${gm.showFilters ? 'Hide Filters' : 'Filters'}</button>
+            <button type="button" class="btn-sm" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next</button>
+            <button type="button" class="btn-sm p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} AI Game`}</button>
+          </div>
         </div>
+        ${
+          gm.showFilters
+            ? `<div class="gm-filter-panel">
+                <select id="gmPart">
+                  ${parts.map((p) => `<option value="${esc(p)}" ${gm.selectedPart === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+                </select>
+                <select id="gmSub">
+                  ${subs.map((s) => `<option value="${esc(s.id)}" ${gm.selectedSubType === s.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
+                </select>
+                <select id="gmBand" aria-label="Target Band">
+                  ${renderBandOptions(gm.targetBand, { includeEmpty: false, prefix: 'Band ' })}
+                </select>
+                <select id="gmTopic">
+                  <option value="random" ${gm.selectedTopic === 'random' ? 'selected' : ''}>Topic: Random</option>
+                  ${topics.map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+                </select>
+              </div>`
+            : ''
+        }
       </div>
     </div>`;
   }
@@ -892,6 +927,25 @@ export function createGamesModule({
     container.querySelectorAll('[data-sample-band]').forEach((btn) => {
       btn.onclick = () => {
         gm.sampleTabBand = btn.dataset.sampleBand;
+        render();
+      };
+    });
+
+    container.querySelectorAll('[data-hub-cat]').forEach((btn) => {
+      btn.onclick = () => {
+        gm.hubCategory = btn.dataset.hubCat;
+        render();
+      };
+    });
+    container.querySelectorAll('[data-hub-wrpart]').forEach((btn) => {
+      btn.onclick = () => {
+        gm.hubWrPart = btn.dataset.hubWrpart;
+        render();
+      };
+    });
+    container.querySelectorAll('[data-gm-filters]').forEach((btn) => {
+      btn.onclick = () => {
+        gm.showFilters = !gm.showFilters;
         render();
       };
     });
