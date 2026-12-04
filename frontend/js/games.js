@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
-import { icon, renderBandOptions, renderStatChip } from './ui.js';
+import { focusBtnHtml, icon, renderBandOptions, renderStatChip, setFocusMode } from './ui.js';
 import {
   BUILTIN_COLLOCATION_SETS,
   BUILTIN_GAP_FILL_PUZZLES,
@@ -471,31 +471,34 @@ export function createGamesModule({
     return `<div class="card no-print">
       <div class="row-between">
         <div class="row">
-          <button type="button" class="ghost" data-gm-back="1">${icon('arrow-left', 15)} Categories &amp; Games</button>
+          <button type="button" class="ghost gm-toolbar-controls" data-gm-back="1">${icon('arrow-left', 15)} Categories &amp; Games</button>
           <b>${esc(title)}</b>
         </div>
         <div class="row">
           ${showTimer ? `<span class="timer-chip">${icon('clock', 14)}<span id="gmTimerVal" class="big">${fmt(gm.timerRem)}</span></span>` : ''}
           ${statsBarHtml()}
+          ${focusBtnHtml()}
         </div>
       </div>
-      <div class="row" style="margin-top:10px">${gameTabs}</div>
-      <div class="row" style="margin-top:10px">
-        <select id="gmPart">
-          ${parts.map((p) => `<option value="${esc(p)}" ${gm.selectedPart === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-        </select>
-        <select id="gmSub">
-          ${subs.map((s) => `<option value="${esc(s.id)}" ${gm.selectedSubType === s.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
-        </select>
-        <select id="gmBand" aria-label="Target Band">
-          ${renderBandOptions(gm.targetBand, { includeEmpty: false, prefix: 'Band ' })}
-        </select>
-        <select id="gmTopic">
-          <option value="random" ${gm.selectedTopic === 'random' ? 'selected' : ''}>Topic: Random</option>
-          ${topics.map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-        </select>
-        <button type="button" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next Built-in</button>
-        <button type="button" class="p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${icon('sparkles', 14)} Generate AI Game</button>
+      <div class="gm-toolbar-controls">
+        <div class="row" style="margin-top:10px">${gameTabs}</div>
+        <div class="row" style="margin-top:10px">
+          <select id="gmPart">
+            ${parts.map((p) => `<option value="${esc(p)}" ${gm.selectedPart === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+          </select>
+          <select id="gmSub">
+            ${subs.map((s) => `<option value="${esc(s.id)}" ${gm.selectedSubType === s.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
+          </select>
+          <select id="gmBand" aria-label="Target Band">
+            ${renderBandOptions(gm.targetBand, { includeEmpty: false, prefix: 'Band ' })}
+          </select>
+          <select id="gmTopic">
+            <option value="random" ${gm.selectedTopic === 'random' ? 'selected' : ''}>Topic: Random</option>
+            ${topics.map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+          </select>
+          <button type="button" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next Built-in</button>
+          <button type="button" class="p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${icon('sparkles', 14)} Generate AI Game</button>
+        </div>
       </div>
     </div>`;
   }
@@ -901,6 +904,7 @@ export function createGamesModule({
     });
     container.querySelectorAll('[data-gm-back]').forEach((btn) => {
       btn.onclick = () => {
+        setFocusMode(false);
         stopTimer();
         stopSpinMedia();
         gm.view = 'hub';
@@ -1189,6 +1193,7 @@ export function createGamesModule({
   return {
     render,
     deactivate: () => {
+      setFocusMode(false);
       stopTimer();
       stopSpinMedia();
     },

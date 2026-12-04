@@ -47,6 +47,10 @@ const LUCIDE_PATHS = {
     '<path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526"/><circle cx="12" cy="8" r="6"/>',
   'external-link':
     '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  maximize:
+    '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
+  minimize:
+    '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/>',
 };
 
 export function icon(name, size = 15, extraClass = '') {
@@ -81,5 +85,74 @@ export function hydrateDomIcons(root = document) {
     const name = el.dataset.lucideIcon;
     const size = Number(el.dataset.lucideSize || 15);
     el.innerHTML = icon(name, size);
+  });
+}
+
+let focusActive = false;
+
+export function isFocusMode() {
+  return focusActive;
+}
+
+export function syncFocusButtons(root = document) {
+  const active = isFocusMode();
+  root.querySelectorAll('.js-focus-btn').forEach((btn) => {
+    btn.classList.toggle('focus-on', active);
+    btn.innerHTML = active
+      ? `${icon('minimize', 15)}<span>Exit Focus</span>`
+      : `${icon('maximize', 15)}<span>Focus Mode</span>`;
+    btn.title = active ? 'Keluar dari Mode Fokus (Esc)' : 'Masuk Mode Fokus Fullscreen';
+  });
+}
+
+export function focusBtnHtml(extraClass = 'ghost') {
+  const active = isFocusMode();
+  const cls = ['js-focus-btn', extraClass, active ? 'focus-on' : ''].filter(Boolean).join(' ');
+  const inner = active
+    ? `${icon('minimize', 15)}<span>Exit Focus</span>`
+    : `${icon('maximize', 15)}<span>Focus Mode</span>`;
+  return `<button type="button" class="${cls}" title="${active ? 'Exit Focus Mode (Esc)' : 'Enter Fullscreen Focus Mode'}">${inner}</button>`;
+}
+
+export function setFocusMode(enabled, { syncFullscreen = true } = {}) {
+  focusActive = Boolean(enabled);
+  if (typeof document === 'undefined') return;
+  document.body.classList.toggle('focus-mode', focusActive);
+  syncFocusButtons(document);
+
+  if (!syncFullscreen) return;
+  try {
+    if (focusActive && !document.fullscreenElement && document.documentElement?.requestFullscreen) {
+      Promise.resolve(document.documentElement.requestFullscreen()).catch(() => {});
+    } else if (!focusActive && document.fullscreenElement && document.exitFullscreen) {
+      Promise.resolve(document.exitFullscreen()).catch(() => {});
+    }
+  } catch {}
+}
+
+export function toggleFocusMode() {
+  setFocusMode(!focusActive);
+}
+
+export function initFocusMode() {
+  if (typeof document === 'undefined') return;
+  syncFocusButtons(document);
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('.js-focus-btn')) {
+      toggleFocusMode();
+    }
+  });
+
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && focusActive) {
+      setFocusMode(false, { syncFullscreen: false });
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && focusActive && !document.fullscreenElement) {
+      setFocusMode(false, { syncFullscreen: false });
+    }
   });
 }

@@ -345,6 +345,22 @@ code { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monos
 .gm-match-btn.ok { border-color: var(--ok); background: rgba(21, 128, 61, .14); color: var(--ok); }
 .gm-match-btn.bad { border-color: var(--bad); background: rgba(185, 28, 28, .14); color: var(--bad); }
 
+/* Distraction-Free Fullscreen Focus Mode */
+button.js-focus-btn.focus-on { background: var(--p-soft); border-color: var(--p); color: var(--p); font-weight: 600; }
+body.focus-mode { background: var(--bg); }
+body.focus-mode main { max-width: 900px; padding: 24px 20px 48px; }
+body.focus-mode .topbar,
+body.focus-mode .mode-bar,
+body.focus-mode .pr-setup-card,
+body.focus-mode .pr-stepper,
+body.focus-mode .wr-sim-controls,
+body.focus-mode #wrLocalBox,
+body.focus-mode #wrCustomBox,
+body.focus-mode .wr-upload-btns,
+body.focus-mode .gm-toolbar-controls {
+  display: none !important;
+}
+
 @media (max-width: 720px) {
   .gm-games-grid, .gm-cat-grid, .gm-puzzle-wrap, .gm-match-grid { grid-template-columns: 1fr; }
   .gm-bank { position: static; }

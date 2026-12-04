@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderFormulasTable, renderReviewCard } from './report.js';
-import { icon, renderBandOptions } from './ui.js';
+import { focusBtnHtml, icon, renderBandOptions, setFocusMode } from './ui.js';
 
 export function createPracticeController({
   type,
@@ -92,6 +92,7 @@ export function createPracticeController({
       <div class="row-between">
         <span class="pill">${esc(st.part)} · Topic: ${esc(st.actualTopic || st.topic)}${st.targetBand ? ` · Target Band ${esc(st.targetBand)}` : ''}</span>
         <div class="row">
+          ${focusBtnHtml()}
           ${!isWriting ? playBtnHtml(st.question, 'Read Prompt Aloud', 0.94) : ''}
           <button type="button" class="ghost" data-pr-action="new_prompt">Change Prompt</button>
         </div>
@@ -136,7 +137,7 @@ export function createPracticeController({
     const topics = getTopics() || [];
     const subtypes = isWriting ? (getSubtypes()?.[st.part] || []) : [];
     const localItems = getLocalItemsForPart();
-    return `<div class="card no-print">
+    return `<div class="card no-print pr-setup-card">
       <h2 class="card-title">Guided Practice — ${isWriting ? 'Academic Writing' : 'IELTS Speaking'}</h2>
       <p class="m" style="margin:0 0 12px">Step-by-step coaching flow: Brainstorming → Coach Feedback &amp; Strategy Options → Section Framework &amp; Formulas → Build Answer Section by Section to Target Band → Delivery Advice &amp; Academic Reading.</p>
       <div class="form-grid">
@@ -583,6 +584,7 @@ export function createPracticeController({
       });
       st.finalReport = res;
       st.step = 4;
+      setFocusMode(false);
     } catch (e) {
       st.error = `Failed to finalize practice: ${e.message}`;
     } finally {
@@ -792,6 +794,7 @@ export function createPracticeController({
         else if (act === 'gen_local') generatePrompt(true);
         else if (act === 'use_custom') useCustomPrompt();
         else if (act === 'new_prompt') {
+          setFocusMode(false);
           resetPracticeProgress({ keepPrompt: false });
           render();
         } else if (act === 'upload_img') imgInput?.click();

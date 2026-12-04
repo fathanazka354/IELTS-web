@@ -126,6 +126,7 @@
           <div class="row-between">
             <span class="pill" id="spMeta">Part 1 · Soal 1</span>
             <div class="row">
+              <button id="spFocusBtn" type="button" class="ghost js-focus-btn"></button>
               <button id="spSpeakBtn" type="button" class="ghost"><span data-lucide-icon="volume" data-lucide-size="15"></span> Ulangi Soal</button>
               <button id="spCancel" type="button" class="ghost"><span data-lucide-icon="x" data-lucide-size="15"></span> Batalkan</button>
             </div>
@@ -163,35 +164,32 @@
       <div id="wrPractice" hidden></div>
       <div id="wrWork">
         <div class="card">
-          <div class="row-between">
-            <div class="row">
-              <select id="wrSource">
-                <option value="ai">Sumber: AI Generate</option>
-                <option value="local">Sumber: Bank Lokal / Tersimpan</option>
-                <option value="custom">Sumber: Input Soal Asli (Cambridge)</option>
-              </select>
-              <select id="wrPart"><option>Task 1</option><option>Task 2</option></select>
-              <select id="wrSubType" title="Kategori Grafik / Esai"><option value="">Tipe: Acak / Semua</option></select>
-              <select id="wrTopic"><option value="random">Topik: Acak</option></select>
-              <select id="wrTargetBand" title="Target Band Opsional">
-                <option value="">Target: Standar</option>
-                <option value="6.0">Target 6.0</option>
-                <option value="6.5">Target 6.5</option>
-                <option value="7.0">Target 7.0</option>
-                <option value="7.5">Target 7.5</option>
-                <option value="8.0">Target 8.0</option>
-                <option value="8.5">Target 8.5</option>
-                <option value="9.0">Target 9.0</option>
-              </select>
-              <button id="wrGen" class="p" type="button">Soal AI Baru</button>
-              <button id="wrRnd" type="button">Soal Lokal</button>
-            </div>
-            <div class="tbox" style="padding:6px 12px"><div class="lbl">Sisa Waktu</div><div class="big" id="wrTm" style="font-size:18px">20:00</div></div>
+          <div class="row wr-sim-controls" style="margin-bottom:10px">
+            <select id="wrSource">
+              <option value="ai">Sumber: AI Generate</option>
+              <option value="local">Sumber: Bank Lokal / Tersimpan</option>
+              <option value="custom">Sumber: Input Soal Asli (Cambridge)</option>
+            </select>
+            <select id="wrPart"><option>Task 1</option><option>Task 2</option></select>
+            <select id="wrSubType" title="Kategori Grafik / Esai"><option value="">Tipe: Acak / Semua</option></select>
+            <select id="wrTopic"><option value="random">Topik: Acak</option></select>
+            <select id="wrTargetBand" title="Target Band Opsional">
+              <option value="">Target: Standar</option>
+              <option value="6.0">Target 6.0</option>
+              <option value="6.5">Target 6.5</option>
+              <option value="7.0">Target 7.0</option>
+              <option value="7.5">Target 7.5</option>
+              <option value="8.0">Target 8.0</option>
+              <option value="8.5">Target 8.5</option>
+              <option value="9.0">Target 9.0</option>
+            </select>
+            <button id="wrGen" class="p" type="button">Soal AI Baru</button>
+            <button id="wrRnd" type="button">Soal Lokal</button>
           </div>
-          <div id="wrLocalBox" class="row" style="margin-top:10px" hidden>
+          <div id="wrLocalBox" class="row" style="margin-bottom:10px" hidden>
             <select id="wrLocalSelect" style="flex:1;min-width:220px"></select>
           </div>
-          <div id="wrCustomBox" class="prefs" style="margin-top:10px" hidden>
+          <div id="wrCustomBox" class="prefs" style="margin-bottom:10px" hidden>
             <div class="opt">
               <label for="wrCustomLabel">Label Sumber / Buku (Opsional)</label>
               <input id="wrCustomLabel" type="text" placeholder="Contoh: Cambridge IELTS 21 · Test 2">
@@ -205,11 +203,17 @@
               <button type="button" class="p" id="wrUseCustom">Gunakan Soal Ini</button>
             </div>
           </div>
-          <div class="row" style="margin-top:10px"><span class="pill" id="wrMeta">Menyiapkan soal...</span></div>
+          <div class="row-between">
+            <span class="pill" id="wrMeta">Menyiapkan soal...</span>
+            <div class="row">
+              <span class="timer-chip"><span data-lucide-icon="clock" data-lucide-size="14"></span><span id="wrTm" class="big">20:00</span></span>
+              <button id="wrFocusBtn" type="button" class="ghost js-focus-btn"></button>
+            </div>
+          </div>
           <p class="q" id="wrQ"></p>
           <div id="wrVisual" hidden></div>
           <div id="wrUploadBox" style="margin-top:12px">
-            <div class="row">
+            <div class="row wr-upload-btns">
               <input type="file" id="wrImg" accept="image/*" hidden>
               <button type="button" id="wrImgBtn">Upload Gambar Grafik/Soal Sendiri (Opsional)</button>
               <button type="button" id="wrImgClear" class="ghost" hidden>Hapus Gambar</button>

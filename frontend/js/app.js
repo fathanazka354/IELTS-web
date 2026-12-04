@@ -5,7 +5,7 @@ import { createSpeakingModule, PART_CFG } from './speaking.js';
 import { createWritingModule } from './writing.js';
 import { createHistoryModule } from './history.js';
 import { navigateRoute, parseRoute } from './router.js';
-import { hydrateDomIcons } from './ui.js';
+import { hydrateDomIcons, initFocusMode, setFocusMode } from './ui.js';
 
 let localQuestions = {};
 let allTopics = [];
@@ -33,6 +33,7 @@ const writing = createWritingModule(
 const history = createHistoryModule(handleRetestFromHistory, navigateRoute);
 
 function showTab(tab, { historyMode = 'push', route = null } = {}) {
+  setFocusMode(false);
   $('spSection').hidden = tab !== 'speaking';
   $('wrSection').hidden = tab !== 'writing';
   $('hist').hidden = tab !== 'history';
@@ -124,6 +125,7 @@ async function handleRetestFromHistory(item) {
 
 async function init() {
   hydrateDomIcons();
+  initFocusMode();
   initAudioPlayButtons();
   $('tS').onclick = () => showTab('speaking');
   $('tW').onclick = () => showTab('writing');

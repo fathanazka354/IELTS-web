@@ -5,7 +5,7 @@ import { renderReviewCard, renderOverallReport } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon } from './ui.js';
+import { icon, setFocusMode } from './ui.js';
 
 export const PART_CFG = {
   'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
@@ -438,6 +438,7 @@ export function createSpeakingModule(
     const hasMoreParts = sp.partIdx < sp.partsOrder.length - 1;
 
     if (sp.evalMode === 'per_part') {
+      setFocusMode(false);
       $('spTest').hidden = true;
       $('spOut').innerHTML = `<div class="card">Examiner sedang menilai ${esc(partName)}...</div>`;
       try {
@@ -500,6 +501,7 @@ export function createSpeakingModule(
   }
 
   async function evaluateAllAtEnd() {
+    setFocusMode(false);
     $('spTest').hidden = true;
     sp.partReports = [];
     for (let i = 0; i < sp.partsOrder.length; i++) {
@@ -586,6 +588,7 @@ export function createSpeakingModule(
   }
 
   function exitToSetup() {
+    setFocusMode(false);
     cleanupMedia();
     sp.active = false;
     sp.advancing = false;

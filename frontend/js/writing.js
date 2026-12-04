@@ -5,7 +5,7 @@ import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon } from './ui.js';
+import { icon, setFocusMode } from './ui.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
@@ -61,6 +61,7 @@ export function createWritingModule(
 
   function showResultView(html) {
     if (wrMode !== 'sim') return;
+    setFocusMode(false);
     $('wrWork').hidden = true;
     $('wrResultView').hidden = false;
     $('wrResultView').innerHTML = html;
@@ -404,6 +405,7 @@ export function createWritingModule(
   };
 
   function setMode(nextMode, { updateRoute = true } = {}) {
+    setFocusMode(false);
     wrMode = nextMode === 'practice' ? 'practice' : nextMode === 'games' ? 'games' : 'sim';
     $('wrModeSim').className = wrMode === 'sim' ? 'on' : '';
     $('wrModePractice').className = wrMode === 'practice' ? 'on' : '';
