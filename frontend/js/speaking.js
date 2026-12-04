@@ -735,7 +735,18 @@ export function createSpeakingModule(
   };
   $('spNext').onclick = () => advanceStep(false);
   $('spEndPart').onclick = () => advanceStep(true);
-  $('spCancel').onclick = () => exitToSetup();
+  $('spCancel').onclick = async () => {
+    const guard = getActiveGuard();
+    if (guard.active) {
+      const choice = await showTestExitModal(guard);
+      if (choice === 'stay') return;
+      if (choice === 'finish' && guard.finishAndGrade) {
+        await guard.finishAndGrade();
+        return;
+      }
+    }
+    exitToSetup();
+  };
 
   function setMode(nextMode, { updateRoute = true } = {}) {
     spMode = nextMode === 'practice' ? 'practice' : nextMode === 'games' ? 'games' : 'sim';
@@ -820,8 +831,11 @@ export function createSpeakingModule(
       return {
         active: true,
         canFinishAndGrade: true,
-        title: 'Tes Speaking Sedang Berlangsung',
-        message: 'Anda sedang berada di tengah sesi Speaking. Apakah ingin menyelesaikan & menilai jawaban sekarang, atau tetap lanjut mengerjakan?',
+        title: 'End Speaking Test?',
+        message: 'Your Speaking test is currently in progress. Would you like to submit and grade your recorded responses now, continue the test, or discard and exit?',
+        stayLabel: 'Continue Test',
+        leaveLabel: 'Discard & Exit',
+        finishLabel: 'Finish & Grade',
         finishAndGrade: async () => {
           clearInterval(sp.tickId);
           sp.tickId = null;
@@ -849,8 +863,10 @@ export function createSpeakingModule(
       return {
         active: true,
         canFinishAndGrade: false,
-        title: 'Latihan Terpandu Sedang Berlangsung',
-        message: 'Draf brainstorming atau jawaban latihan Anda belum diselesaikan. Keluar dari mode latihan ini?',
+        title: 'End Practice Session?',
+        message: 'Your Guided Practice notes or recordings have not been completed yet. Are you sure you want to leave this session?',
+        stayLabel: 'Continue Practice',
+        leaveLabel: 'End & Leave',
         abortTest: () => practice.discardSession(),
       };
     }

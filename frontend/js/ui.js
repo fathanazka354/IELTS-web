@@ -166,7 +166,7 @@ export function syncFocusButtons(root = document) {
     btn.innerHTML = active
       ? `${icon('minimize', 15)}<span>Exit Focus</span>`
       : `${icon('maximize', 15)}<span>Focus Mode</span>`;
-    btn.title = active ? 'Keluar dari Mode Fokus (Esc)' : 'Masuk Mode Fokus Fullscreen';
+    btn.title = active ? 'Exit Focus Mode (Esc)' : 'Enter Fullscreen Focus Mode';
   });
 }
 
@@ -259,9 +259,12 @@ export function setButtonLoading(btn, isLoading, loadingText = '') {
 }
 
 export function showTestExitModal({
-  title = 'Tes Sedang Berlangsung',
-  message = 'Anda sedang mengerjakan tes. Apakah ingin menyelesaikan dan menilai tes sekarang, atau lanjut mengerjakan?',
+  title = 'End Current Test?',
+  message = 'You are currently in the middle of a test session. Would you like to submit your work for grading, continue working, or discard and exit?',
   canFinishAndGrade = true,
+  stayLabel = 'Continue Test',
+  leaveLabel = canFinishAndGrade ? 'Discard & Exit' : 'End Session',
+  finishLabel = 'Finish & Grade',
 } = {}) {
   return new Promise((resolve) => {
     const backdrop = document.createElement('div');
@@ -269,12 +272,17 @@ export function showTestExitModal({
     backdrop.setAttribute('role', 'dialog');
     backdrop.setAttribute('aria-modal', 'true');
     backdrop.innerHTML = `<div class="modal-card">
-      <div class="row" style="gap:8px;margin-bottom:6px">${icon('shield-check', 18)}<h3 class="card-title" style="margin:0">${esc(title)}</h3></div>
-      <p class="m" style="margin:0">${esc(message)}</p>
+      <div class="modal-head">
+        <span class="modal-icon">${icon('shield-check', 20)}</span>
+        <div>
+          <h3 class="modal-title">${esc(title)}</h3>
+          <p class="modal-desc">${esc(message)}</p>
+        </div>
+      </div>
       <div class="modal-actions">
-        <button type="button" class="ghost" data-modal-act="stay">Lanjutkan Tes</button>
-        <button type="button" data-modal-act="leave">Keluar Tanpa Menilai</button>
-        ${canFinishAndGrade ? '<button type="button" class="p" data-modal-act="finish">Selesaikan &amp; Nilai</button>' : ''}
+        <button type="button" class="ghost" data-modal-act="stay">${esc(stayLabel)}</button>
+        <button type="button" class="btn-danger-outline" data-modal-act="leave">${esc(leaveLabel)}</button>
+        ${canFinishAndGrade ? `<button type="button" class="p" data-modal-act="finish">${esc(finishLabel)}</button>` : ''}
       </div>
     </div>`;
 

@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
-import { focusBtnHtml, icon, loadingCardHtml, renderBandOptions, renderStatChip, respTabsHtml, setFocusMode, spinnerHtml, syncResponsiveMenus } from './ui.js';
+import { focusBtnHtml, icon, isFocusMode, loadingCardHtml, renderBandOptions, renderStatChip, respTabsHtml, setFocusMode, showTestExitModal, spinnerHtml, syncResponsiveMenus } from './ui.js';
 import {
   BUILTIN_COLLOCATION_SETS,
   BUILTIN_GAP_FILL_PUZZLES,
@@ -531,7 +531,7 @@ export function createGamesModule({
     return `<div class="card no-print">
       <div class="row-between">
         <div class="row">
-          <button type="button" class="ghost btn-sm gm-toolbar-controls" data-gm-back="1">${icon('arrow-left', 14)} Hub</button>
+          <button type="button" class="ghost btn-sm" data-gm-back="1">${icon('arrow-left', 14)} Back</button>
           <b>${esc(title)}</b>
         </div>
         <div class="row">
@@ -539,7 +539,7 @@ export function createGamesModule({
           ${focusBtnHtml('ghost btn-sm')}
         </div>
       </div>
-      <div class="row-between" style="margin-top:10px;gap:8px">
+      <div class="row-between gm-toolbar-controls" style="margin-top:10px;gap:8px">
         ${statsBarHtml()}
         <span class="pill" style="white-space:normal;line-height:1.35">${esc(gm.selectedPart)} · ${esc(subLabel)} · Band ${esc(gm.targetBand)}</span>
       </div>
@@ -1209,7 +1209,17 @@ export function createGamesModule({
       btn.onclick = () => openGame(btn.dataset.catPlay, { part: btn.dataset.part, subType: btn.dataset.sub });
     });
     container.querySelectorAll('[data-gm-back]').forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
+        if (isFocusMode() || gm.tickId !== null) {
+          const choice = await showTestExitModal({
+            title: 'End Current Challenge?',
+            message: 'Are you sure you want to end this session and return to Categories & Games?',
+            canFinishAndGrade: false,
+            stayLabel: 'Continue Session',
+            leaveLabel: 'End & Return',
+          });
+          if (choice === 'stay') return;
+        }
         setFocusMode(false);
         stopTimer();
         stopSpinMedia();

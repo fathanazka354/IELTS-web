@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderFormulasTable, renderReviewCard } from './report.js';
-import { focusBtnHtml, icon, loadingCardHtml, renderBandOptions, setFocusMode, spinnerHtml } from './ui.js';
+import { focusBtnHtml, icon, isFocusMode, loadingCardHtml, renderBandOptions, setFocusMode, showTestExitModal, spinnerHtml } from './ui.js';
 
 export function createPracticeController({
   type,
@@ -92,9 +92,10 @@ export function createPracticeController({
       <div class="row-between">
         <span class="pill">${esc(st.part)} · Topic: ${esc(st.actualTopic || st.topic)}${st.targetBand ? ` · Target Band ${esc(st.targetBand)}` : ''}</span>
         <div class="row">
+          <button type="button" class="ghost" data-pr-action="back">${icon('arrow-left', 15)} Back</button>
           ${focusBtnHtml()}
           ${!isWriting ? playBtnHtml(st.question, 'Read Prompt Aloud', 0.94) : ''}
-          <button type="button" class="ghost" data-pr-action="new_prompt">Change Prompt</button>
+          <button type="button" class="ghost gm-toolbar-controls" data-pr-action="new_prompt">Change Prompt</button>
         </div>
       </div>
       <p class="q">${esc(st.question)}</p>
@@ -681,6 +682,15 @@ export function createPracticeController({
     render();
   }
 
+  function hasUnsavedWork() {
+    syncDraftsFromDom();
+    return (
+      st.step >= 1 &&
+      st.step <= 3 &&
+      (Boolean(st.brainstorm.trim()) || st.sections.some((s) => Boolean(s.draft.trim() || s.audioBase64)))
+    );
+  }
+
   function bindEvents() {
     const srcEl = container.querySelector(`#prSource_${type}`);
     const partEl = container.querySelector(`#prPart_${type}`);
@@ -789,11 +799,21 @@ export function createPracticeController({
 
     container.querySelectorAll('[data-pr-action]').forEach((btn) => {
       const act = btn.dataset.prAction;
-      btn.onclick = () => {
+      btn.onclick = async () => {
         if (act === 'gen_ai') generatePrompt(false);
         else if (act === 'gen_local') generatePrompt(true);
         else if (act === 'use_custom') useCustomPrompt();
-        else if (act === 'new_prompt') {
+        else if (act === 'back' || act === 'new_prompt') {
+          if (isFocusMode() || hasUnsavedWork()) {
+            const choice = await showTestExitModal({
+              title: 'End Practice Session?',
+              message: 'Are you sure you want to end this Guided Practice session? Unsaved brainstorming notes or recordings will be lost.',
+              canFinishAndGrade: false,
+              stayLabel: 'Continue Practice',
+              leaveLabel: 'End Session',
+            });
+            if (choice === 'stay') return;
+          }
           setFocusMode(false);
           resetPracticeProgress({ keepPrompt: false });
           render();
@@ -816,14 +836,7 @@ export function createPracticeController({
 
   return {
     render,
-    hasUnsavedWork: () => {
-      syncDraftsFromDom();
-      return (
-        st.step >= 1 &&
-        st.step <= 3 &&
-        (Boolean(st.brainstorm.trim()) || st.sections.some((s) => Boolean(s.draft.trim() || s.audioBase64)))
-      );
-    },
+    hasUnsavedWork,
     discardSession: () => {
       setFocusMode(false);
       resetPracticeProgress({ keepPrompt: false });

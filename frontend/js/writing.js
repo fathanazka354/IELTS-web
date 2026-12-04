@@ -498,16 +498,20 @@ export function createWritingModule(
       return {
         active: true,
         canFinishAndGrade: words >= 5,
-        title: 'Esai Writing Sedang Dikerjakan',
+        title: 'End Writing Test?',
         message:
           words >= 5
-            ? 'Anda sudah menulis esai pada sesi ini. Apakah ingin menyelesaikan & menilai esai sekarang, atau tetap lanjut menulis?'
-            : 'Anda memiliki catatan esai yang belum dinilai. Keluar dari tes ini?',
+            ? 'Your Writing response is currently in progress. Would you like to submit and grade your essay now, continue writing, or discard and exit?'
+            : 'You have an unfinished Writing draft. Are you sure you want to end this test session?',
+        stayLabel: 'Continue Writing',
+        leaveLabel: 'Discard & Exit',
+        finishLabel: 'Submit & Grade',
         finishAndGrade: () => submitWriting({ autoSubmitted: false }),
         abortTest: () => {
           wrStopT();
           $('wrAns').value = '';
           wrWc();
+          setFocusMode(false);
         },
       };
     }
@@ -515,8 +519,10 @@ export function createWritingModule(
       return {
         active: true,
         canFinishAndGrade: false,
-        title: 'Latihan Terpandu Writing Berlangsung',
-        message: 'Draf brainstorming atau paragraf latihan Anda belum diselesaikan. Keluar dari mode latihan ini?',
+        title: 'End Practice Session?',
+        message: 'Your Guided Practice brainstorming or paragraph draft has not been finished. Are you sure you want to leave?',
+        stayLabel: 'Continue Practice',
+        leaveLabel: 'End & Leave',
         abortTest: () => practice.discardSession(),
       };
     }
@@ -542,6 +548,28 @@ export function createWritingModule(
   $('wrModeSim').onclick = () => switchModeSafely('sim');
   $('wrModePractice').onclick = () => switchModeSafely('practice');
   if ($('wrModeGames')) $('wrModeGames').onclick = () => switchModeSafely('games');
+  if ($('wrBackBtn')) {
+    $('wrBackBtn').onclick = async () => {
+      const guard = getActiveGuard();
+      const modalOpts = guard.active
+        ? guard
+        : {
+            title: 'End Writing Session?',
+            message: 'Are you sure you want to leave this test view and return to the navigation bar?',
+            canFinishAndGrade: false,
+            stayLabel: 'Continue Writing',
+            leaveLabel: 'End Session',
+          };
+      const choice = await showTestExitModal(modalOpts);
+      if (choice === 'stay') return;
+      if (choice === 'finish' && guard.finishAndGrade) {
+        await guard.finishAndGrade();
+        return;
+      }
+      if (guard.abortTest) guard.abortTest();
+      else setFocusMode(false);
+    };
+  }
   $('wrAns').oninput = wrWc;
   $('wrGen').onclick = () => {
     if ($('wrSource')) $('wrSource').value = 'ai';
