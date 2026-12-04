@@ -8,6 +8,68 @@ function cleanMime(mimeType, fallback = 'audio/webm') {
   return (mimeType || fallback).split(';')[0].trim().toLowerCase();
 }
 
+function clampBand(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return 1;
+  return Math.max(1, Math.min(9, roundIeltsBand(num)));
+}
+
+function capCriterion(criteria, namePattern, maxBand) {
+  for (const c of criteria || []) {
+    if (namePattern.test(String(c.name || ''))) {
+      c.band = Math.min(clampBand(c.band), maxBand);
+    }
+  }
+}
+
+function calibrateEvaluationResult(result, { type, part, response = '', items = [] }) {
+  if (!result || typeof result !== 'object' || !Array.isArray(result.criteria) || !result.criteria.length) {
+    return result;
+  }
+
+  for (const c of result.criteria) {
+    c.band = clampBand(c.band);
+  }
+
+  if (type === 'writing') {
+    const cleanText = String(response || '').trim();
+    const words = cleanText ? cleanText.split(/\s+/).length : 0;
+    const minWords = part === 'Task 1' ? 150 : 250;
+    const corrCount = Array.isArray(result.corrections) ? result.corrections.length : 0;
+
+    // Enforce objective IELTS / Engnovate-grade length ceilings on Task Achievement & Coherence
+    if (words < Math.round(minWords * 0.4)) {
+      capCriterion(result.criteria, /task/i, 2.5);
+      capCriterion(result.criteria, /coherence/i, 3.0);
+      capCriterion(result.criteria, /lexical|gramma/i, 4.0);
+    } else if (words < Math.round(minWords * 0.6)) {
+      capCriterion(result.criteria, /task/i, 3.5);
+      capCriterion(result.criteria, /coherence/i, 4.0);
+    } else if (words < Math.round(minWords * 0.85)) {
+      capCriterion(result.criteria, /task/i, 4.5);
+      capCriterion(result.criteria, /coherence/i, 5.0);
+    } else if (words < minWords) {
+      capCriterion(result.criteria, /task/i, 5.5);
+    }
+
+    // Enforce objective error-density ceiling on Lexical Resource & Grammatical Range
+    if (words < 100 && corrCount >= 6) {
+      capCriterion(result.criteria, /lexical|gramma/i, 3.5);
+    } else if (corrCount >= Math.max(8, Math.ceil(words / 14))) {
+      capCriterion(result.criteria, /lexical|gramma/i, 4.5);
+    }
+  } else if (type === 'speaking' && Array.isArray(items) && items.length > 0) {
+    const answeredCount = items.filter((it) => Boolean(it.audioBase64) || (it.response && it.response.trim())).length;
+    if (answeredCount / items.length <= 0.5) {
+      capCriterion(result.criteria, /fluency/i, 3.5);
+    }
+  }
+
+  const avg = result.criteria.reduce((sum, c) => sum + Number(c.band || 0), 0) / result.criteria.length;
+  result.overall = clampBand(avg);
+  return result;
+}
+
 async function reviewSingle(payload) {
   const { type, part, question, response, audioBase64, audioMimeType, imageBase64, imageMimeType, visual, targetBand } = payload;
 
@@ -28,7 +90,8 @@ async function reviewSingle(payload) {
     inlineParts = [{ text: promptText }, { inlineData: { mimeType: cleanMime(imageMimeType, 'image/png'), data: imageBase64 } }];
   }
 
-  const result = await runPrompt(promptText, { inlineParts });
+  const rawResult = await runPrompt(promptText, { inlineParts });
+  const result = calibrateEvaluationResult(rawResult, { type, part, response });
   const { audioBase64: _a, audioMimeType: _am, imageBase64: _i, imageMimeType: _im, ...rest } = payload;
 
   prependHistory({
@@ -71,7 +134,8 @@ async function reviewSpeakingPart({ part, topic, items, targetBand }) {
     });
   }
 
-  const result = await runPrompt(promptText, { inlineParts });
+  const rawResult = await runPrompt(promptText, { inlineParts });
+  const result = calibrateEvaluationResult(rawResult, { type: 'speaking', part, items });
   const feedbackTexts = (result.items_feedback || result.transcripts || [])
     .map((t) => t.transcript)
     .filter(Boolean)
@@ -164,4 +228,5 @@ module.exports = {
   reviewSingle,
   reviewSpeakingPart,
   summarizeFullSpeaking,
+  calibrateEvaluationResult,
 };

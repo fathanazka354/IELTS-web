@@ -327,7 +327,15 @@ audio { width: 100%; margin-top: 10px; height: 38px; }
 .rpt-qa { border-left: 2px solid var(--b); padding: 2px 0 2px 12px; margin: 12px 0; break-inside: avoid; }
 .rpt-qa-q { font-weight: 600; margin-bottom: 4px; }
 .rpt-qa-lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--m); font-weight: 700; margin-top: 6px; }
-.rpt-qa-txt { margin: 2px 0; font-size: 14px; white-space: pre-wrap; }
+.rpt-qa-txt { margin: 2px 0; font-size: 14px; white-space: pre-wrap; line-height: 1.75; }
+mark.err-hl {
+  background: rgba(217, 48, 37, .14);
+  color: inherit;
+  border-bottom: 1.5px solid rgba(217, 48, 37, .55);
+  border-radius: 3px;
+  padding: 0 3px;
+  cursor: help;
+}
 .rpt-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .rpt-list { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
 .rpt-list li { margin: 4px 0; }

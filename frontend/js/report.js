@@ -3,6 +3,37 @@ import { playBtnHtml } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { icon } from './ui.js';
 
+function renderHighlightedText(text, corrections = []) {
+  const raw = String(text || '');
+  if (!raw.trim()) return '-';
+  const validCorrs = (corrections || []).filter((c) => String(c?.original || '').trim().length >= 2);
+  if (!validCorrs.length) return esc(raw);
+
+  const lower = raw.toLowerCase();
+  const spans = [];
+  for (const c of validCorrs) {
+    const needle = String(c.original).trim();
+    const idx = lower.indexOf(needle.toLowerCase());
+    if (idx === -1) continue;
+    const end = idx + needle.length;
+    if (spans.some((s) => !(end <= s.start || idx >= s.end))) continue;
+    spans.push({ start: idx, end, corr: c });
+  }
+  if (!spans.length) return esc(raw);
+  spans.sort((a, b) => a.start - b.start);
+
+  let out = '';
+  let cursor = 0;
+  for (const sp of spans) {
+    if (sp.start > cursor) out += esc(raw.slice(cursor, sp.start));
+    const tip = `${sp.corr.better ? `Fix: ${sp.corr.better}` : ''}${sp.corr.why ? ` — ${sp.corr.why}` : ''}`.trim();
+    out += `<mark class="err-hl" title="${esc(tip)}">${esc(raw.slice(sp.start, sp.end))}</mark>`;
+    cursor = sp.end;
+  }
+  if (cursor < raw.length) out += esc(raw.slice(cursor));
+  return out;
+}
+
 export function renderFormulasTable(formulas = [], heading = 'Grammar &amp; Word-Combination Formulas') {
   const rows = (formulas || [])
     .filter((f) => f && (f.pattern || f.rule))
@@ -121,9 +152,18 @@ export function renderReportBody(j, opts = {}) {
       '</div>';
   } else if (opts.questionText || opts.candidateText || j.transcript || opts.visual || opts.imageUrl) {
     const visualHtml = renderTask1Visual(opts.visual, opts.sourceLabel, opts.groundingSources, opts.imageUrl);
+    const bodyText = j.transcript || opts.candidateText || '';
+    const wc = bodyText.trim() ? bodyText.trim().split(/\s+/).length : 0;
+    const highlighted = renderHighlightedText(bodyText, j.corrections);
     itemsHtml = `<div class="rpt-sec"><h3>Task &amp; Candidate Response</h3>
       ${opts.questionText ? `<div class="rpt-qa"><div class="rpt-qa-lbl">Prompt</div><p class="rpt-qa-txt">${esc(opts.questionText)}</p>${visualHtml}</div>` : visualHtml}
-      <div class="rpt-qa"><div class="rpt-qa-lbl">${j.transcript ? 'Transcript' : 'Candidate Response'}</div><p class="rpt-qa-txt">${esc(j.transcript || opts.candidateText || '-')}</p></div>
+      <div class="rpt-qa">
+        <div class="row-between" style="gap:8px">
+          <div class="rpt-qa-lbl" style="margin-top:0">${j.transcript ? 'Transcript' : 'Candidate Response'}</div>
+          ${wc ? `<span class="m" style="font-size:12px">Word Count: <b>${wc}</b>${(j.corrections || []).length ? ` · ${(j.corrections || []).length} issues highlighted (hover to preview fix)` : ''}</span>` : ''}
+        </div>
+        <p class="rpt-qa-txt">${highlighted}</p>
+      </div>
     </div>`;
   }
 

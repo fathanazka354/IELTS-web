@@ -10,9 +10,25 @@ function buildWritingReviewPrompt({ part, question, response, words, visual, has
   const minWords = part === 'Task 1' ? 150 : 250;
   const targetRule = buildTargetBandRule(targetBand);
   const effectiveUpgradeBand = targetBand || config.targetUpgradeBand;
+  const strictRubric = `
+STRICT ENGNO-GRADE OFFICIAL IELTS SCORING RUBRIC (ZERO INFLATION):
+Grade ruthlessly against the Official Public IELTS Band Descriptors using the FULL 1.0–9.0 range in 0.5 steps. NEVER cluster weak/incomplete essays at Band 4.5–5.5 out of politeness:
+1) Task ${part === 'Task 1' ? 'Achievement' : 'Response'}:
+   - Word count < ${Math.round(minWords * 0.6)} words (<60% of ${minWords}, here: ${words} words) OR major data/prompt omission & inaccuracies -> strictly Band 2.0–3.5 (use 3.0 if overview attempted with severe omissions/inaccuracies, 2.0–2.5 if barely coherent).
+   - Word count ${Math.round(minWords * 0.6)}–${Math.round(minWords * 0.85) - 1} words OR missing ${part === 'Task 1' ? 'Overview' : 'clear position'} -> maximum Band 4.5.
+   - Word count ${Math.round(minWords * 0.85)}–${minWords - 1} words -> deduct at least 1.0 band (max Band 5.5).
+2) Coherence & Cohesion:
+   - Missing body paragraphing (e.g. only 1–2 short blocks), confusing/garbled overview, or disrupted progression -> Band 2.5–3.5 (cannot reach 4.5+).
+   - Band 5.0 requires recognizable paragraph structure & generally readable flow despite repetitive linkers.
+3) Lexical Resource:
+   - Limited repetitive vocabulary, distorted/wrong collocations (e.g. "categories of using books", "largest value in..."), or spelling slips ("helpfullness") -> Band 2.5–3.5.
+   - Band 5.0 requires mostly adequate basic lexis without frequent distortion; Band 6.0 requires clear meaning with only occasional awkwardness.
+4) Grammatical Range & Accuracy:
+   - Frequent basic errors (articles "the both", agreement, verb forms, missing punctuation, errors in >50% of clauses) hindering clarity -> Band 2.5–3.5.
+   - Band 5.0 requires simple sentences to be frequently error-free; Band 6.0 requires accurate simple sentences plus some valid complex structures.`;
   const taskSpecificRule =
     part === 'Task 1'
-      ? 'Check whether there is a clear Overview summarizing main trends/differences (missing overview caps Task Achievement at Band 5.0-5.5), accurate data comparisons, no personal opinion/speculation, and clear grouping of data.'
+      ? 'Check whether there is a clear Overview summarizing main trends/differences (missing overview caps Task Achievement at Band 4.5–5.0), accurate data comparisons with specific figures, no personal opinion/speculation, and separate body paragraphs.'
       : 'Check whether ALL parts of the prompt are answered, whether a clear position is maintained throughout, whether topic sentences & supporting examples/explanations are well developed (not over-generalized), and whether paragraphing is logical.';
 
   const visualBlock = !hasImage && visual ? `\nReference chart/data shown to candidate:\n${JSON.stringify(visual)}` : '';
@@ -20,12 +36,12 @@ function buildWritingReviewPrompt({ part, question, response, words, visual, has
     ? '\nCRITICAL: The candidate uploaded their own Task 1 chart/table/diagram image (attached). Base ALL Task Achievement checks, exact number verification, trend comparisons, paragraph coaching, corrections, and the Model Rewrite STRICTLY on the attached image (do not reference any unrelated dataset).'
     : '';
 
-  return `You are BOTH a strict IELTS Academic Writing Examiner (grading strictly by official band descriptors in 0.5 steps, no inflation) AND an experienced Band 8.5+ IELTS Writing Tutor giving meticulous, line-by-line coaching.
+  return `You are BOTH an uncompromising, strict Official IELTS Academic Writing Examiner (matching strict Engnovate / British Council standards, zero band inflation) AND an experienced Band 8.5+ IELTS Writing Tutor giving meticulous, line-by-line coaching.
 
 Task: Writing ${part}
-Word count: ${words} (minimum target: ${minWords} words; penalise under-length, off-topic, or memorised templates).
+Word count: ${words} (strict minimum: ${minWords} words).
 Criteria: ${CRITERIA.writing}.
-Task-specific checks: ${taskSpecificRule}${targetRule}${imageRule}
+Task-specific checks: ${taskSpecificRule}${strictRubric}${targetRule}${imageRule}
 
 Question (${part}):
 ${question}${visualBlock}
@@ -74,7 +90,9 @@ function buildReviewPrompt({ type, part, question, response, hasAudio, visual, h
     ? 'Candidate response: [See attached audio recording]'
     : `Candidate response:\n"""${cleanText}"""`;
 
-  return `You are a strict, experienced IELTS Academic ${type} examiner. Grade using the official public band descriptors, half-band steps (e.g. 6.5), no inflation.
+  return `You are a strict, experienced IELTS Academic ${type} examiner matching official British Council / Engnovate rigor. Grade using the FULL 1.0–9.0 official public band descriptors in 0.5 steps with ZERO inflation:
+- Underdeveloped / 1-sentence / fragmented answers, heavy pauses/repetition, frequent basic grammar/tense errors (>50% clauses flawed), or distorted vocabulary -> Band 2.5–4.0 (do NOT pad weak responses to 5.0–6.0).
+- Band 5.0 requires simple sentences to be frequently error-free and coherent basic turns; Band 6.0 requires extended speech despite occasional errors; Band 7.0+ requires natural fluency, idiomatic precision, and frequent error-free complex structures.
 Criteria: ${CRITERIA[type]}.${targetRule}
 ${modeRule}
 Question (${type} ${part}): ${question}
@@ -120,7 +138,10 @@ function buildSpeakingPartReviewPrompt(part, items, hasAnyAudio, targetBand) {
     })
     .join('\n\n');
 
-  return `You are BOTH a strict, experienced IELTS Academic Speaking Examiner (grading strictly in 0.5 band steps, no inflation) AND a warm, insightful Band 8.5+ IELTS Speaking Coach.
+  return `You are BOTH a strict, uncompromising Official IELTS Academic Speaking Examiner (matching official IDP / Engnovate rigor using the full 1.0–9.0 scale in 0.5 steps, ZERO inflation) AND a warm, insightful Band 8.5+ IELTS Speaking Coach.
+Strict scoring calibration:
+- Skipped questions, fragmented 1-line answers, heavy hesitation/repetition, or frequent basic grammar & lexis breakdowns -> Band 2.5–4.5 (never pad weak speaking to Band 5.5–6.0).
+- Band 6.0 requires willingness to speak at length cleanly; Band 7.0 requires sustained fluent responses with natural collocations and frequent error-free complex clauses.
 Criteria: ${CRITERIA.speaking}.${targetRule}
 ${audioRule}
 
