@@ -107,6 +107,15 @@ async function callAnthropic(promptText, options = {}) {
   }
 
   return withRetry(async () => {
+    const body = {
+      model,
+      max_tokens: config.maxTokens,
+      messages: [{ role: 'user', content: promptText }],
+    };
+    if (Number.isFinite(options.temperature)) {
+      body.temperature = options.temperature;
+    }
+
     const res = await postJsonIpv4(
       apiUrl,
       {
@@ -114,11 +123,7 @@ async function callAnthropic(promptText, options = {}) {
         'x-api-key': apiKey,
         'anthropic-version': version,
       },
-      {
-        model,
-        max_tokens: config.maxTokens,
-        messages: [{ role: 'user', content: promptText }],
-      }
+      body
     );
 
     if (!res.ok) throw createApiError(res.status, res.data.error?.message);
@@ -131,12 +136,17 @@ async function requestGeminiModel(model, parts, options = {}) {
   const { apiKey, apiUrl } = config.gemini;
   const endpoint = `${apiUrl}/${encodeURIComponent(model)}:generateContent`;
 
+  const genConfig = {
+    maxOutputTokens: config.maxTokens,
+    responseMimeType: 'application/json',
+  };
+  if (Number.isFinite(options.temperature)) {
+    genConfig.temperature = options.temperature;
+  }
+
   const body = {
     contents: [{ role: 'user', parts }],
-    generationConfig: {
-      maxOutputTokens: config.maxTokens,
-      responseMimeType: 'application/json',
-    },
+    generationConfig: genConfig,
   };
   if (options.useSearch) {
     body.tools = [{ google_search: {} }];
@@ -187,11 +197,21 @@ async function callGemini(promptText, options = {}) {
   for (let i = 0; i < candidates.length; i++) {
     const candidateModel = candidates[i];
     try {
-      return await withRetry(() => requestGeminiModel(candidateModel, parts, { useSearch: options.useSearch }));
+      return await withRetry(() =>
+        requestGeminiModel(candidateModel, parts, {
+          useSearch: options.useSearch,
+          temperature: options.temperature,
+        })
+      );
     } catch (err) {
       if (options.useSearch && [400, 403, 429].includes(err.status)) {
         try {
-          return await withRetry(() => requestGeminiModel(candidateModel, parts, { useSearch: false }));
+          return await withRetry(() =>
+            requestGeminiModel(candidateModel, parts, {
+              useSearch: false,
+              temperature: options.temperature,
+            })
+          );
         } catch (fallbackErr) {
           err = fallbackErr;
         }

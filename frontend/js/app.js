@@ -6,6 +6,7 @@ import { createWritingModule } from './writing.js';
 import { createHistoryModule } from './history.js';
 import { navigateRoute, parseRoute } from './router.js';
 import { hydrateDomIcons, initFocusMode, initResponsiveMenus, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
+import { initReportActions } from './report.js';
 
 let localQuestions = {};
 let allTopics = [];
@@ -152,6 +153,7 @@ async function init() {
   initFocusMode();
   initResponsiveMenus();
   initAudioPlayButtons();
+  initReportActions();
   $('tS').onclick = () => requestTabSwitch('speaking');
   $('tW').onclick = () => requestTabSwitch('writing');
   $('tH').onclick = () => requestTabSwitch('history');

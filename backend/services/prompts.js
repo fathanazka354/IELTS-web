@@ -35,13 +35,22 @@ Grade ruthlessly against the Official Public IELTS Band Descriptors using the FU
   const imageRule = hasImage
     ? '\nCRITICAL: The candidate uploaded their own Task 1 chart/table/diagram image (attached). Base ALL Task Achievement checks, exact number verification, trend comparisons, paragraph coaching, corrections, and the Model Rewrite STRICTLY on the attached image (do not reference any unrelated dataset).'
     : '';
+  const dataCheckRule =
+    visual || hasImage
+      ? `\nDATA VERIFICATION RULE: Cross-check EVERY figure, category, trend, and comparison cited by the candidate against the ${hasImage ? 'attached visual' : 'reference visual dataset'}. Flag any omitted major chart/table, misread label, or wrong number in "audit" ("covers_all_visuals": false, "has_accurate_figures": false) and cut Task Achievement accordingly.`
+      : '';
+  const calibrationAnchors = `
+FEW-SHOT CALIBRATION ANCHORS (FOLLOW THESE SCORE LEVELS STRICTLY):
+- Band 3.0 example (Task 1, ~80 words, pie + table): Writes 2 short paragraphs with no figures/body breakdown, awkward phrasing ("report of a survey of categories of using books", "largest value in..."), grammar & spelling errors in nearly every clause ("the both graphs showed", "helpfullness") -> TA 3.0, CC 3.0, LR 3.0, GRA 3.0, Overall 3.0.
+- Band 5.5 example (Task 1, ~145 words): Mentions both charts and cites a few numbers, has a recognizable overview & 3–4 paragraphs, mostly understandable simple sentences, but lacks precision, repeats linkers, and still makes noticeable article/tense/agreement errors -> TA 5.0, CC 5.5, LR 5.5, GRA 5.5, Overall 5.5.
+- Band 7.5 example (Task 1, 165+ words): Clear multi-feature overview without figures, well-grouped body paragraphs comparing exact data accurately, natural collocations ("accounted for", "by contrast"), majority of sentences error-free complex structures -> TA 7.5, CC 7.5, LR 7.5, GRA 7.5, Overall 7.5.`;
 
   return `You are BOTH an uncompromising, strict Official IELTS Academic Writing Examiner (matching strict Engnovate / British Council standards, zero band inflation) AND an experienced Band 8.5+ IELTS Writing Tutor giving meticulous, line-by-line coaching.
 
 Task: Writing ${part}
 Word count: ${words} (strict minimum: ${minWords} words).
 Criteria: ${CRITERIA.writing}.
-Task-specific checks: ${taskSpecificRule}${strictRubric}${targetRule}${imageRule}
+Task-specific checks: ${taskSpecificRule}${strictRubric}${dataCheckRule}${calibrationAnchors}${targetRule}${imageRule}
 
 Question (${part}):
 ${question}${visualBlock}
@@ -55,18 +64,22 @@ Tutor Coaching Requirements (VERY IMPORTANT — speak like a warm, sharp, human 
 3. "paragraph_feedback": Review the essay paragraph by paragraph (e.g., Introduction, Overview / Body 1, Body 2, Conclusion — or flag any missing section such as a missing Overview/Conclusion). For each section:
    - "assessment": human coaching feedback (e.g., "Ide kamu di paragraf ini sudah bagus, tapi masih terlalu pendek/kurang penjelasan sebab-akibat sehingga argumen terasa menggantung...")
    - "suggestion": concrete step-by-step improvement INCLUDING an example sentence/extension in English showing how to develop it.
-4. "corrections": Catch ALL micro-level and major language flaws across the essay — do NOT skip small mistakes (articles a/an/the, prepositions, singular/plural, countable/uncountable nouns, subject-verb agreement, tense shifts, collocations, register, comma splices/punctuation). For each item:
+4. "corrections": Perform an EXHAUSTIVE word/phrase-by-phrase error audit across the ENTIRE essay (flag EVERY single flaw you find — typically 8–20+ items on weak essays — do NOT stop at 4–5 samples). Catch ALL wrong articles (a/an/the), prepositions, wrong word choices, broken collocations, singular/plural, agreement, tense shifts, punctuation, and spelling mistakes.
    - "category": one of "Collocation & Preposition", "Grammar & Syntax", "Article & Determiner", "Vocabulary & Register", "Punctuation & Spelling"
-   - "original": exact phrase/clause from the essay
-   - "better": natural Band 7.5-8.5 correction
-   - "why": detailed, human tutor explanation in ${config.feedbackLanguage} (e.g., "Kata 'interest' pasangannya 'in' (interested in / interest in), bukan 'on' atau 'with'...", or explain why an article/tense/phrase is wrong).
+   - "original": exact short substring from the essay (keep each item concise, 1–5 words, verbatim match so it highlights inline cleanly!)
+   - "better": accurate correction
+   - "why": detailed, human tutor explanation in ${config.feedbackLanguage}.
 5. "collocation_tips": Provide 4-6 high-value academic collocation & register upgrades tailored to this essay's vocabulary and topic ("weak_or_informal", "natural_collocation", "usage_note" in ${config.feedbackLanguage}).
-6. "grammar_formulas": Provide 4-6 practical English grammar & word-combination formulas ("rumus kata ini bertemu kata ini") directly relevant to this essay and its errors (e.g., "despite + Noun / V-ing (bukan 'despite of')", "contribute to + Noun / V-ing", "account for + [angka/persentase]", "There was a [adj] increase in + [noun]", "suggest + V-ing / that S + V1"). Each item: {"pattern":"formula in English","rule":"clear explanation in ${config.feedbackLanguage} of what word class follows what","example":"natural IELTS sentence using it","avoid":"common wrong pattern to avoid"}.
-7. "upgraded_version": Rewrite the ENTIRE essay at Band ${effectiveUpgradeBand}+ standard while preserving the candidate's core ideas/stance, demonstrating crisp paragraphing, natural academic collocations, and varied complex grammar.
+6. "grammar_formulas": Provide 4-6 practical English grammar & word-combination formulas ("rumus kata ini bertemu kata ini") directly relevant to this essay and its errors. Each item: {"pattern":"formula in English","rule":"clear explanation in ${config.feedbackLanguage} of what word class follows what","example":"natural IELTS sentence using it","avoid":"common wrong pattern to avoid"}.
+7. "polished_original": Clean, minimal-edit corrected version of the candidate's own essay (fixing every grammar, spelling, article, preposition, and collocation mistake while keeping the candidate's original ideas & approximate structure).
+8. "upgraded_version": Full Band ${effectiveUpgradeBand}+ model rewrite expanding/restructuring any missing overview, paragraphs, or data comparisons cleanly.
+9. "audit": Fill this objective pre-scoring checklist HONESTLY BEFORE deciding criteria scores:
+   {"has_clear_overview":true,"covers_all_visuals":true,"has_accurate_figures":true,"paragraph_count":0,"error_free_sentence_ratio":0.0,"off_topic":false,"memorised_template":false}
+   ("error_free_sentence_ratio" is a decimal 0.0–1.0 representing proportion of sentences free of grammar/lexical errors; for Task 2, set "covers_all_visuals":true and "has_accurate_figures":true if all parts of prompt are addressed accurately).
 
 Reply with ONLY valid JSON, no markdown:
-{"examiner_summary":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"paragraph_feedback":[{"section":"","assessment":"","suggestion":""}],"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"upgraded_version":"","next_steps":[""]}
-Write all explanations (examiner_summary, comment, assessment, suggestion, why, usage_note, rule, strengths, weaknesses, next_steps) in ${config.feedbackLanguage}; keep English quotes, corrections, collocations, pattern/example/avoid, and upgraded_version in natural academic English. Overall = average of criteria rounded IELTS-style.`;
+{"audit":{"has_clear_overview":false,"covers_all_visuals":false,"has_accurate_figures":false,"paragraph_count":0,"error_free_sentence_ratio":0.0,"off_topic":false,"memorised_template":false},"examiner_summary":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"paragraph_feedback":[{"section":"","assessment":"","suggestion":""}],"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"polished_original":"","upgraded_version":"","next_steps":[""]}
+Write all explanations (examiner_summary, comment, assessment, suggestion, why, usage_note, rule, strengths, weaknesses, next_steps) in ${config.feedbackLanguage}; keep English quotes, corrections, collocations, pattern/example/avoid, polished_original, and upgraded_version in natural academic English. Overall = average of criteria rounded IELTS-style.`;
 }
 
 function buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage, targetBand }) {
@@ -97,10 +110,10 @@ Criteria: ${CRITERIA[type]}.${targetRule}
 ${modeRule}
 Question (${type} ${part}): ${question}
 ${candidateBlock}
-Catch even subtle grammar, preposition, article, tense, and collocation flaws in "corrections", and include 3-5 useful "grammar_formulas" ("rumus kata bertemu kata").
+Perform an EXHAUSTIVE audit of EVERY grammar, preposition, article, tense, and collocation flaw in "corrections" (1-5 word verbatim substrings), include "polished_original" (minimal fix of the candidate's response), include 3-5 useful "grammar_formulas", and populate "audit": {"error_free_sentence_ratio":0.0,"underdeveloped_turns_ratio":0.0} HONESTLY before scoring.
 Reply with ONLY valid JSON, no markdown:
-{"examiner_summary":"","transcript":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"upgraded_version":"a Band ${effectiveUpgradeBand} rewrite of the response","next_steps":[""],"pronunciation_note":""}
-Write examiner_summary/comments/why/rule/next_steps in ${config.feedbackLanguage}; keep English quotes, transcript, and examples in English. Overall = average of criteria rounded IELTS-style.`;
+{"audit":{"error_free_sentence_ratio":0.0,"underdeveloped_turns_ratio":0.0},"examiner_summary":"","transcript":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"polished_original":"","upgraded_version":"a Band ${effectiveUpgradeBand} rewrite of the response","next_steps":[""],"pronunciation_note":""}
+Write examiner_summary/comments/why/rule/next_steps in ${config.feedbackLanguage}; keep English quotes, transcript, polished_original, upgraded_version, and examples in English. Overall = average of criteria rounded IELTS-style.`;
 }
 
 function buildSpeakingPartReviewPrompt(part, items, hasAnyAudio, targetBand) {
@@ -145,12 +158,12 @@ Strict scoring calibration:
 Criteria: ${CRITERIA.speaking}.${targetRule}
 ${audioRule}
 
-Also carefully inspect all answers for micro-errors (articles a/an/the, prepositions, singular/plural, verb tense shifts, subject-verb agreement, collocations) in "corrections", and include 4-6 "grammar_formulas" ("rumus kata bertemu kata", e.g., "used to + V1 vs be used to + V-ing/Noun", "spend [time] + V-ing", "prefer A to B / prefer V-ing to V-ing", "tend to + V1", "depend on + Noun/whether").
+Also carefully inspect all answers for EVERY micro-error (articles a/an/the, prepositions, singular/plural, verb tense shifts, subject-verb agreement, collocations) in "corrections" (flag exact 1-5 word verbatim substrings), include 4-6 "grammar_formulas", and populate "audit": {"error_free_sentence_ratio":0.0,"underdeveloped_turns_ratio":0.0} HONESTLY before scoring.
 
 ${itemSummary}
 
 Reply with ONLY valid JSON, no markdown:
-{"examiner_summary":"","items_feedback":[{"question":"","transcript":"","what_to_improve":"","recommended_answer":"","pronunciation_focus":[{"word":"","ipa":"","tip":""}]}],"pronunciation_drill":[{"word":"","ipa":"","tip":""}],"criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"next_steps":[""],"pronunciation_note":""}
+{"audit":{"error_free_sentence_ratio":0.0,"underdeveloped_turns_ratio":0.0},"examiner_summary":"","items_feedback":[{"question":"","transcript":"","what_to_improve":"","recommended_answer":"","pronunciation_focus":[{"word":"","ipa":"","tip":""}]}],"pronunciation_drill":[{"word":"","ipa":"","tip":""}],"criteria":[{"name":"","band":0,"comment":""}],"overall":0,"strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","usage_note":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"next_steps":[""],"pronunciation_note":""}
 Write examiner_summary/comments/what_to_improve/tip/why/usage_note/rule/next_steps in ${config.feedbackLanguage} in natural, encouraging yet honest human tutor style; keep English quotes, transcripts, recommended_answer, collocations, pattern/example/avoid, and words in natural English. Overall = average of criteria rounded IELTS-style.`;
 }
 

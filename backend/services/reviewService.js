@@ -37,6 +37,8 @@ function calibrateEvaluationResult(result, { type, part, response = '', items = 
     const minWords = part === 'Task 1' ? 150 : 250;
     const corrCount = Array.isArray(result.corrections) ? result.corrections.length : 0;
 
+    const audit = result.audit && typeof result.audit === 'object' ? result.audit : null;
+
     // Enforce objective IELTS / Engnovate-grade length ceilings on Task Achievement & Coherence
     if (words < Math.round(minWords * 0.4)) {
       capCriterion(result.criteria, /task/i, 2.5);
@@ -52,16 +54,63 @@ function calibrateEvaluationResult(result, { type, part, response = '', items = 
       capCriterion(result.criteria, /task/i, 5.5);
     }
 
+    // Enforce official IELTS audit caps (off-topic, missing overview/visuals/figures, weak paragraphing, error ratio)
+    if (audit) {
+      if (audit.off_topic === true) {
+        capCriterion(result.criteria, /task/i, 2.0);
+        capCriterion(result.criteria, /coherence/i, 3.0);
+      }
+      if (audit.memorised_template === true) {
+        capCriterion(result.criteria, /task/i, 3.5);
+        capCriterion(result.criteria, /lexical|gramma/i, 4.0);
+      }
+      if (part === 'Task 1') {
+        if (audit.has_clear_overview === false) capCriterion(result.criteria, /task/i, 5.0);
+        if (audit.covers_all_visuals === false) capCriterion(result.criteria, /task/i, 4.5);
+        if (audit.has_accurate_figures === false) capCriterion(result.criteria, /task/i, 4.5);
+      }
+      if (Number.isFinite(Number(audit.paragraph_count)) && Number(audit.paragraph_count) <= 2) {
+        capCriterion(result.criteria, /coherence/i, 4.5);
+      }
+      if (Number.isFinite(Number(audit.error_free_sentence_ratio))) {
+        const ratio = Number(audit.error_free_sentence_ratio);
+        if (ratio <= 0.15) {
+          capCriterion(result.criteria, /gramma/i, 3.0);
+          capCriterion(result.criteria, /lexical/i, 3.5);
+        } else if (ratio <= 0.3) {
+          capCriterion(result.criteria, /gramma/i, 3.5);
+          capCriterion(result.criteria, /lexical/i, 4.0);
+        } else if (ratio <= 0.5) {
+          capCriterion(result.criteria, /gramma/i, 4.5);
+        } else if (ratio <= 0.7) {
+          capCriterion(result.criteria, /gramma/i, 5.5);
+        }
+      }
+    }
+
     // Enforce objective error-density ceiling on Lexical Resource & Grammatical Range
     if (words < 100 && corrCount >= 6) {
       capCriterion(result.criteria, /lexical|gramma/i, 3.5);
     } else if (corrCount >= Math.max(8, Math.ceil(words / 14))) {
       capCriterion(result.criteria, /lexical|gramma/i, 4.5);
     }
-  } else if (type === 'speaking' && Array.isArray(items) && items.length > 0) {
-    const answeredCount = items.filter((it) => Boolean(it.audioBase64) || (it.response && it.response.trim())).length;
-    if (answeredCount / items.length <= 0.5) {
-      capCriterion(result.criteria, /fluency/i, 3.5);
+  } else if (type === 'speaking') {
+    const audit = result.audit && typeof result.audit === 'object' ? result.audit : null;
+    if (Array.isArray(items) && items.length > 0) {
+      const answeredCount = items.filter((it) => Boolean(it.audioBase64) || (it.response && it.response.trim())).length;
+      if (answeredCount / items.length <= 0.5) {
+        capCriterion(result.criteria, /fluency/i, 3.5);
+      }
+    }
+    if (audit) {
+      if (Number.isFinite(Number(audit.underdeveloped_turns_ratio)) && Number(audit.underdeveloped_turns_ratio) >= 0.6) {
+        capCriterion(result.criteria, /fluency/i, 4.5);
+      }
+      if (Number.isFinite(Number(audit.error_free_sentence_ratio))) {
+        const ratio = Number(audit.error_free_sentence_ratio);
+        if (ratio <= 0.2) capCriterion(result.criteria, /gramma/i, 3.5);
+        else if (ratio <= 0.45) capCriterion(result.criteria, /gramma/i, 4.5);
+      }
     }
   }
 
@@ -90,7 +139,7 @@ async function reviewSingle(payload) {
     inlineParts = [{ text: promptText }, { inlineData: { mimeType: cleanMime(imageMimeType, 'image/png'), data: imageBase64 } }];
   }
 
-  const rawResult = await runPrompt(promptText, { inlineParts });
+  const rawResult = await runPrompt(promptText, { inlineParts, temperature: 0.1 });
   const result = calibrateEvaluationResult(rawResult, { type, part, response });
   const { audioBase64: _a, audioMimeType: _am, imageBase64: _i, imageMimeType: _im, ...rest } = payload;
 
@@ -134,7 +183,7 @@ async function reviewSpeakingPart({ part, topic, items, targetBand }) {
     });
   }
 
-  const rawResult = await runPrompt(promptText, { inlineParts });
+  const rawResult = await runPrompt(promptText, { inlineParts, temperature: 0.1 });
   const result = calibrateEvaluationResult(rawResult, { type: 'speaking', part, items });
   const feedbackTexts = (result.items_feedback || result.transcripts || [])
     .map((t) => t.transcript)

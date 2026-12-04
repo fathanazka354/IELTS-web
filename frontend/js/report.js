@@ -155,14 +155,33 @@ export function renderReportBody(j, opts = {}) {
     const bodyText = j.transcript || opts.candidateText || '';
     const wc = bodyText.trim() ? bodyText.trim().split(/\s+/).length : 0;
     const highlighted = renderHighlightedText(bodyText, j.corrections);
+    const hasPolished = Boolean(String(j.polished_original || '').trim());
+    const a = j.audit && typeof j.audit === 'object' ? j.audit : null;
+    const auditChips = [];
+    if (a) {
+      if (typeof a.has_clear_overview === 'boolean') {
+        auditChips.push(`<span class="pill ${a.has_clear_overview ? 'ok' : 'del'}">Overview: ${a.has_clear_overview ? 'Present' : 'Missing/Unclear'}</span>`);
+      }
+      if (typeof a.has_accurate_figures === 'boolean') {
+        auditChips.push(`<span class="pill ${a.has_accurate_figures ? 'ok' : 'del'}">Data/Figures: ${a.has_accurate_figures ? 'Accurate' : 'Incomplete/Inaccurate'}</span>`);
+      }
+      if (Number.isFinite(Number(a.error_free_sentence_ratio))) {
+        auditChips.push(`<span class="pill">Error-Free Clauses: ${Math.round(Number(a.error_free_sentence_ratio) * 100)}%</span>`);
+      }
+    }
     itemsHtml = `<div class="rpt-sec"><h3>Task &amp; Candidate Response</h3>
       ${opts.questionText ? `<div class="rpt-qa"><div class="rpt-qa-lbl">Prompt</div><p class="rpt-qa-txt">${esc(opts.questionText)}</p>${visualHtml}</div>` : visualHtml}
-      <div class="rpt-qa">
+      <div class="rpt-qa" data-rpt-resp-box="1">
         <div class="row-between" style="gap:8px">
           <div class="rpt-qa-lbl" style="margin-top:0">${j.transcript ? 'Transcript' : 'Candidate Response'}</div>
-          ${wc ? `<span class="m" style="font-size:12px">Word Count: <b>${wc}</b>${(j.corrections || []).length ? ` · ${(j.corrections || []).length} issues highlighted (hover to preview fix)` : ''}</span>` : ''}
+          <div class="row" style="gap:8px">
+            ${wc ? `<span class="m" style="font-size:12px">Word Count: <b>${wc}</b>${(j.corrections || []).length ? ` · ${(j.corrections || []).length} issues` : ''}</span>` : ''}
+            ${hasPolished ? `<button type="button" class="btn-sm no-print" data-rpt-polish-btn="1">${icon('sparkles', 13)} Show Polished Writing</button>` : ''}
+          </div>
         </div>
-        <p class="rpt-qa-txt">${highlighted}</p>
+        ${auditChips.length ? `<div class="row" style="gap:6px;margin:6px 0">${auditChips.join('')}</div>` : ''}
+        <p class="rpt-qa-txt" data-rpt-orig="1">${highlighted}</p>
+        ${hasPolished ? `<p class="rpt-qa-txt" data-rpt-polished="1" hidden>${esc(j.polished_original)}</p>` : ''}
       </div>
     </div>`;
   }
@@ -269,6 +288,28 @@ export function renderReviewCard(j, title, opts = {}) {
     ${renderReportBody(j, opts)}
     <footer class="rpt-foot">Mock test evaluation report for practice purposes. Official IELTS scores are awarded solely by certified IELTS examiners.</footer>
   </article>`;
+}
+
+let reportActionsBound = false;
+export function initReportActions() {
+  if (reportActionsBound || typeof document === 'undefined') return;
+  reportActionsBound = true;
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rpt-polish-btn]');
+    if (!btn) return;
+    const box = btn.closest('[data-rpt-resp-box]');
+    if (!box) return;
+    const orig = box.querySelector('[data-rpt-orig]');
+    const polished = box.querySelector('[data-rpt-polished]');
+    if (!orig || !polished) return;
+    const showingPolished = !polished.hidden;
+    polished.hidden = showingPolished;
+    orig.hidden = !showingPolished;
+    btn.classList.toggle('on', !showingPolished);
+    btn.innerHTML = showingPolished
+      ? `${icon('sparkles', 13)} Show Polished Writing`
+      : `${icon('arrow-left', 13)} Show Highlighted Original`;
+  });
 }
 
 export function renderOverallReport(o, opts = {}) {
