@@ -5,7 +5,7 @@ import { createSpeakingModule, PART_CFG } from './speaking.js';
 import { createWritingModule } from './writing.js';
 import { createHistoryModule } from './history.js';
 import { navigateRoute, parseRoute } from './router.js';
-import { hydrateDomIcons, initFocusMode, setFocusMode, showTestExitModal } from './ui.js';
+import { hydrateDomIcons, initFocusMode, initResponsiveMenus, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
 
 let localQuestions = {};
 let allTopics = [];
@@ -63,6 +63,7 @@ function showTab(tab, { historyMode = 'push', route = null } = {}) {
   $('tS').className = tab === 'speaking' ? 'on' : '';
   $('tW').className = tab === 'writing' ? 'on' : '';
   $('tH').className = tab === 'history' ? 'on' : '';
+  syncResponsiveMenus();
 
   if (tab === 'speaking') {
     if (route?.params) speaking.applyRouteParams(route.params);
@@ -149,6 +150,7 @@ async function handleRetestFromHistory(item) {
 async function init() {
   hydrateDomIcons();
   initFocusMode();
+  initResponsiveMenus();
   initAudioPlayButtons();
   $('tS').onclick = () => requestTabSwitch('speaking');
   $('tW').onclick = () => requestTabSwitch('writing');

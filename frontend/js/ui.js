@@ -55,6 +55,8 @@ const LUCIDE_PATHS = {
     '<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="1" x2="7" y1="14" y2="14"/><line x1="9" x2="15" y1="8" y2="8"/><line x1="17" x2="23" y1="16" y2="16"/>',
   'shield-check':
     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  menu: '<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
 };
 
 export function icon(name, size = 15, extraClass = '') {
@@ -82,6 +84,61 @@ export function renderBandOptions(
 
 export function renderStatChip(iconName, label, value, id = '') {
   return `<span class="stat-chip"${id ? ` id="${esc(id)}"` : ''}>${icon(iconName, 14)}<span>${esc(label)}:</span><b>${esc(value)}</b></span>`;
+}
+
+export function respTabsHtml(buttonsHtml, { ariaLabel = 'Tabs', prefix = '' } = {}) {
+  return `<div class="resp-tabs">
+    <button type="button" class="mob-menu-trigger" aria-expanded="false">
+      <span class="mob-menu-left">${icon('menu', 16)}<span>${prefix ? `${esc(prefix)}: ` : ''}<b class="mob-menu-label">Menu</b></span></span>
+      ${icon('chevron-down', 15)}
+    </button>
+    <div class="nav-tabs" role="tablist" aria-label="${esc(ariaLabel)}">${buttonsHtml}</div>
+  </div>`;
+}
+
+export function syncResponsiveMenus(root = document) {
+  root.querySelectorAll('.resp-tabs').forEach((wrap) => {
+    const activeBtn = wrap.querySelector('.nav-tabs button.on');
+    const lblEl = wrap.querySelector('.mob-menu-label');
+    if (lblEl && activeBtn) {
+      lblEl.textContent = activeBtn.textContent.trim();
+    }
+  });
+}
+
+export function initResponsiveMenus() {
+  if (typeof document === 'undefined') return;
+  syncResponsiveMenus(document);
+
+  document.addEventListener('click', (e) => {
+    const trigger = e.target.closest('.mob-menu-trigger');
+    if (trigger) {
+      const wrap = trigger.closest('.resp-tabs');
+      if (!wrap) return;
+      const willOpen = !wrap.classList.contains('is-open');
+      document.querySelectorAll('.resp-tabs.is-open').forEach((el) => el.classList.remove('is-open'));
+      wrap.classList.toggle('is-open', willOpen);
+      trigger.setAttribute('aria-expanded', String(willOpen));
+      return;
+    }
+
+    const tabBtn = e.target.closest('.resp-tabs .nav-tabs button');
+    if (tabBtn) {
+      const wrap = tabBtn.closest('.resp-tabs');
+      wrap?.classList.remove('is-open');
+      const tBtn = wrap?.querySelector('.mob-menu-trigger');
+      tBtn?.setAttribute('aria-expanded', 'false');
+      setTimeout(() => syncResponsiveMenus(wrap || document), 0);
+      return;
+    }
+
+    if (!e.target.closest('.resp-tabs')) {
+      document.querySelectorAll('.resp-tabs.is-open').forEach((el) => {
+        el.classList.remove('is-open');
+        el.querySelector('.mob-menu-trigger')?.setAttribute('aria-expanded', 'false');
+      });
+    }
+  });
 }
 
 export function hydrateDomIcons(root = document) {

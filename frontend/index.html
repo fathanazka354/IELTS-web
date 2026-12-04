@@ -16,20 +16,32 @@
         <h1 class="brand-title">IELTS Assessment Studio</h1>
         <div class="brand-sub">Academic Speaking &amp; Writing Simulator</div>
       </div>
-      <nav class="nav-tabs" aria-label="Navigasi tes">
-        <button id="tS" class="on" type="button">Speaking</button>
-        <button id="tW" type="button">Writing</button>
-        <button id="tH" type="button">Riwayat</button>
-      </nav>
+      <div class="resp-tabs">
+        <button type="button" class="mob-menu-trigger" aria-expanded="false">
+          <span class="mob-menu-left"><span data-lucide-icon="menu" data-lucide-size="16"></span><span>Menu: <b class="mob-menu-label">Speaking</b></span></span>
+          <span data-lucide-icon="chevron-down" data-lucide-size="15"></span>
+        </button>
+        <nav class="nav-tabs" aria-label="Navigasi tes">
+          <button id="tS" class="on" type="button">Speaking</button>
+          <button id="tW" type="button">Writing</button>
+          <button id="tH" type="button">Riwayat</button>
+        </nav>
+      </div>
     </header>
 
     <!-- SPEAKING SECTION -->
     <section id="spSection">
       <div class="mode-bar no-print">
-        <div class="nav-tabs" role="tablist" aria-label="Speaking Mode">
-          <button id="spModeSim" class="on" type="button">Simulasi Ujian</button>
-          <button id="spModePractice" type="button">Guided Practice (English)</button>
-          <button id="spModeGames" type="button">Categories &amp; Games</button>
+        <div class="resp-tabs">
+          <button type="button" class="mob-menu-trigger" aria-expanded="false">
+            <span class="mob-menu-left"><span data-lucide-icon="menu" data-lucide-size="16"></span><span>Mode: <b class="mob-menu-label">Simulasi Ujian</b></span></span>
+            <span data-lucide-icon="chevron-down" data-lucide-size="15"></span>
+          </button>
+          <div class="nav-tabs" role="tablist" aria-label="Speaking Mode">
+            <button id="spModeSim" class="on" type="button">Simulasi Ujian</button>
+            <button id="spModePractice" type="button">Guided Practice (English)</button>
+            <button id="spModeGames" type="button">Categories &amp; Games</button>
+          </div>
         </div>
         <span class="m">Pick a <b>Category</b> or play interactive <b>Speaking Games</b> for fluency &amp; collocations.</span>
       </div>
@@ -153,10 +165,16 @@
     <!-- WRITING SECTION -->
     <section id="wrSection" hidden>
       <div class="mode-bar no-print">
-        <div class="nav-tabs" role="tablist" aria-label="Writing Mode">
-          <button id="wrModeSim" class="on" type="button">Simulasi Ujian</button>
-          <button id="wrModePractice" type="button">Guided Practice (English)</button>
-          <button id="wrModeGames" type="button">Categories &amp; Games</button>
+        <div class="resp-tabs">
+          <button type="button" class="mob-menu-trigger" aria-expanded="false">
+            <span class="mob-menu-left"><span data-lucide-icon="menu" data-lucide-size="16"></span><span>Mode: <b class="mob-menu-label">Simulasi Ujian</b></span></span>
+            <span data-lucide-icon="chevron-down" data-lucide-size="15"></span>
+          </button>
+          <div class="nav-tabs" role="tablist" aria-label="Writing Mode">
+            <button id="wrModeSim" class="on" type="button">Simulasi Ujian</button>
+            <button id="wrModePractice" type="button">Guided Practice (English)</button>
+            <button id="wrModeGames" type="button">Categories &amp; Games</button>
+          </div>
         </div>
         <span class="m">Pick a <b>Category</b> or play interactive <b>Puzzles &amp; Games</b> to keep practice fresh.</span>
       </div>

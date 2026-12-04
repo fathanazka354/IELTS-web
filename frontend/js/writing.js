@@ -5,7 +5,7 @@ import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal } from './ui.js';
+import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
@@ -414,6 +414,7 @@ export function createWritingModule(
     $('wrModeSim').className = wrMode === 'sim' ? 'on' : '';
     $('wrModePractice').className = wrMode === 'practice' ? 'on' : '';
     if ($('wrModeGames')) $('wrModeGames').className = wrMode === 'games' ? 'on' : '';
+    syncResponsiveMenus($('wrSection'));
 
     if ($('wrSubType') && $('wrSubType').options.length <= 1) populateSubTypeSelect();
     if (wrMode !== 'games') games.deactivate();

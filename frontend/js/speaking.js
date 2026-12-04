@@ -5,7 +5,7 @@ import { renderReviewCard, renderOverallReport } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal } from './ui.js';
+import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
 
 export const PART_CFG = {
   'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
@@ -742,6 +742,7 @@ export function createSpeakingModule(
     $('spModeSim').className = spMode === 'sim' ? 'on' : '';
     $('spModePractice').className = spMode === 'practice' ? 'on' : '';
     if ($('spModeGames')) $('spModeGames').className = spMode === 'games' ? 'on' : '';
+    syncResponsiveMenus($('spSection'));
 
     if (spMode !== 'games') games.deactivate();
     if (spMode === 'practice') {

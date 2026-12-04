@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
-import { focusBtnHtml, icon, loadingCardHtml, renderBandOptions, renderStatChip, setFocusMode, spinnerHtml } from './ui.js';
+import { focusBtnHtml, icon, loadingCardHtml, renderBandOptions, renderStatChip, respTabsHtml, setFocusMode, spinnerHtml, syncResponsiveMenus } from './ui.js';
 import {
   BUILTIN_COLLOCATION_SETS,
   BUILTIN_GAP_FILL_PUZZLES,
@@ -393,11 +393,12 @@ export function createGamesModule({
         )
         .join('');
 
-    const catTabsHtml = `<div class="nav-tabs" role="tablist" aria-label="Game Categories">
-      <button type="button" class="${gm.hubCategory === 'speed' ? 'on' : ''}" data-hub-cat="speed">${icon('zap', 14)} Speed &amp; Fluency</button>
-      <button type="button" class="${gm.hubCategory === 'puzzles' ? 'on' : ''}" data-hub-cat="puzzles">${icon('puzzle', 14)} Puzzles &amp; Analysis</button>
-      <button type="button" class="${gm.hubCategory === 'categories' ? 'on' : ''}" data-hub-cat="categories">${icon('layers', 14)} By IELTS Category</button>
-    </div>`;
+    const catTabsHtml = respTabsHtml(
+      `<button type="button" class="${gm.hubCategory === 'speed' ? 'on' : ''}" data-hub-cat="speed">${icon('zap', 14)} Speed &amp; Fluency</button>
+       <button type="button" class="${gm.hubCategory === 'puzzles' ? 'on' : ''}" data-hub-cat="puzzles">${icon('puzzle', 14)} Puzzles &amp; Analysis</button>
+       <button type="button" class="${gm.hubCategory === 'categories' ? 'on' : ''}" data-hub-cat="categories">${icon('layers', 14)} By IELTS Category</button>`,
+      { ariaLabel: 'Game Categories', prefix: 'Category' }
+    );
 
     const preStartBar = `<div class="card">
       <div class="row-between">
@@ -466,10 +467,11 @@ export function createGamesModule({
       sectionHtml = `<div class="card">
         <div class="row-between">
           <h3 class="card-title">Writing Categories</h3>
-          <div class="nav-tabs">
-            <button type="button" class="${gm.hubWrPart === 'Task 1' ? 'on' : ''}" data-hub-wrpart="Task 1">Task 1 (Charts &amp; Maps)</button>
-            <button type="button" class="${gm.hubWrPart === 'Task 2' ? 'on' : ''}" data-hub-wrpart="Task 2">Task 2 (Essays)</button>
-          </div>
+          ${respTabsHtml(
+            `<button type="button" class="${gm.hubWrPart === 'Task 1' ? 'on' : ''}" data-hub-wrpart="Task 1">Task 1 (Charts &amp; Maps)</button>
+             <button type="button" class="${gm.hubWrPart === 'Task 2' ? 'on' : ''}" data-hub-wrpart="Task 2">Task 2 (Essays)</button>`,
+            { ariaLabel: 'Writing Task', prefix: 'Task' }
+          )}
         </div>
         <div class="gm-cat-grid">${catCards}</div>
       </div>`;
@@ -486,7 +488,7 @@ export function createGamesModule({
     const topics = getTopics() || [];
     const gameTabs = availableGamesList()
       .map(
-        (g) => `<button type="button" class="btn-sm ${gm.view === g.id ? 'p' : ''}" data-open-game="${esc(g.id)}">${icon(g.iconName, 14)}${esc(g.title)}</button>`
+        (g) => `<button type="button" class="${gm.view === g.id ? 'on' : ''}" data-open-game="${esc(g.id)}">${icon(g.iconName, 14)}${esc(g.title)}</button>`
       )
       .join('');
     const subLabel = subs.find((s) => s.id === gm.selectedSubType)?.label || gm.selectedSubType || gm.selectedPart;
@@ -502,18 +504,16 @@ export function createGamesModule({
           ${focusBtnHtml('ghost btn-sm')}
         </div>
       </div>
+      <div class="row-between" style="margin-top:10px;gap:8px">
+        ${statsBarHtml()}
+        <span class="pill" style="white-space:normal;line-height:1.35">${esc(gm.selectedPart)} · ${esc(subLabel)} · Band ${esc(gm.targetBand)}</span>
+      </div>
       <div class="gm-toolbar-controls">
-        <div class="scroll-strip" style="margin-top:10px">${gameTabs}</div>
-        <div class="row-between" style="margin-top:10px">
-          <div class="scroll-strip">
-            ${statsBarHtml()}
-            <span class="pill">${esc(gm.selectedPart)} · ${esc(subLabel)} · Band ${esc(gm.targetBand)}</span>
-          </div>
-          <div class="row">
-            <button type="button" class="btn-sm" data-gm-filters="1">${icon('sliders', 14)} ${gm.showFilters ? 'Hide Filters' : 'Filters'}</button>
-            <button type="button" class="btn-sm" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next</button>
-            <button type="button" class="btn-sm p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} AI Game`}</button>
-          </div>
+        <div style="margin-top:10px">${respTabsHtml(gameTabs, { ariaLabel: 'Switch Game', prefix: 'Game' })}</div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="btn-sm" data-gm-filters="1">${icon('sliders', 14)} ${gm.showFilters ? 'Hide Filters' : 'Filters'}</button>
+          <button type="button" class="btn-sm" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next</button>
+          <button type="button" class="btn-sm p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} AI Game`}</button>
         </div>
         ${
           gm.showFilters
@@ -834,6 +834,7 @@ export function createGamesModule({
     else if (gm.view === 'upgrade_spot') html = upgradeSpotHtml();
 
     container.innerHTML = statusHtml + html;
+    syncResponsiveMenus(container);
     bindEvents();
   }
 
