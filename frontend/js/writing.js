@@ -5,7 +5,7 @@ import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
+import { cropImageByBox, icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
@@ -75,6 +75,7 @@ export function createWritingModule(
     $('wrImg').value = '';
     $('wrImgPreview').hidden = true;
     $('wrImgPreview').removeAttribute('src');
+    if ($('wrImgToggle')) $('wrImgToggle').hidden = true;
     $('wrImgClear').hidden = true;
   }
 
@@ -310,7 +311,7 @@ export function createWritingModule(
         question: wrCur,
         response: r,
         targetBand,
-        visual: hasUploadedImg ? undefined : wrVisual || undefined,
+        visual: wrVisual || undefined,
         sourceLabel: hasUploadedImg ? 'Gambar Soal Kandidat' : wrSourceLabel || undefined,
         groundingSources: !hasUploadedImg && wrGroundingSources?.length ? wrGroundingSources : undefined,
         imageBase64: wrImageBase64 || undefined,
@@ -359,6 +360,19 @@ export function createWritingModule(
   }
 
   $('wrImgBtn').onclick = () => $('wrImg').click();
+  if ($('wrImgToggle')) {
+    $('wrImgToggle').onclick = () => {
+      const showingRaw = !$('wrImgPreview').hidden;
+      $('wrImgPreview').hidden = showingRaw;
+      if (showingRaw) {
+        $('wrVisual').hidden = false;
+        $('wrImgToggle').textContent = 'Lihat Potongan Gambar Asli';
+      } else {
+        $('wrVisual').hidden = true;
+        $('wrImgToggle').textContent = 'Tampilkan Grafik Rekonstruksi';
+      }
+    };
+  }
   $('wrImgClear').onclick = () => {
     clearWrImage();
     wrPickAI();
@@ -369,21 +383,26 @@ export function createWritingModule(
     const reader = new FileReader();
     reader.onload = async () => {
       const dataUrl = String(reader.result || '');
-      wrImageDataUrl = dataUrl;
       wrImageBase64 = dataUrl.split(',')[1] || '';
       wrImageMimeType = file.type || 'image/png';
-      $('wrImgPreview').src = dataUrl;
-      $('wrImgPreview').hidden = false;
-      $('wrImgClear').hidden = false;
+      wrImageDataUrl = dataUrl;
 
       wrVisual = null;
       wrSourceLabel = 'Gambar Soal Kandidat';
       wrGroundingSources = [];
-      $('wrVisual').hidden = true;
-      $('wrVisual').innerHTML = '';
+      $('wrImgPreview').hidden = true;
+      $('wrImgPreview').removeAttribute('src');
+      if ($('wrImgToggle')) $('wrImgToggle').hidden = true;
+      $('wrImgClear').hidden = false;
+
+      $('wrVisual').hidden = false;
+      $('wrVisual').innerHTML = loadingCardHtml(
+        'Memisahkan teks soal & mengekstrak grafik...',
+        'Mengubah screenshot menjadi teks soal terpisah dan grafik khusus.'
+      );
 
       const part = $('wrPart').value;
-      $('wrMeta').innerHTML = loadingInlineHtml('Examiner sedang membaca gambar Anda & menyusun teks soal...');
+      $('wrMeta').innerHTML = loadingInlineHtml('Examiner sedang memindai teks & grafik...');
       $('wrQ').textContent = '';
 
       try {
@@ -392,15 +411,44 @@ export function createWritingModule(
           imageMimeType: wrImageMimeType,
           part,
         });
+        const croppedUrl = res.chartCropBox ? await cropImageByBox(dataUrl, res.chartCropBox) : dataUrl;
+        wrImageDataUrl = croppedUrl;
+        $('wrImgPreview').src = croppedUrl;
+
         wrCur = res.question;
         wrCurTopic = res.topic || 'Gambar Pilihan Kandidat';
         $('wrQ').textContent = wrCur;
-        $('wrMeta').textContent = `Topik: ${wrCurTopic} · Soal disesuaikan dari gambar Anda`;
+
+        const candidateVisual = !res.preferCroppedImage && res.visual ? res.visual : null;
+        const visHtml = candidateVisual ? renderTask1Visual(candidateVisual, 'Scanned Graphic', []) : '';
+
+        if (visHtml) {
+          wrVisual = candidateVisual;
+          $('wrVisual').innerHTML = visHtml;
+          $('wrVisual').hidden = false;
+          $('wrImgPreview').hidden = true;
+          if ($('wrImgToggle')) {
+            $('wrImgToggle').hidden = false;
+            $('wrImgToggle').textContent = 'Lihat Potongan Gambar Asli';
+          }
+          $('wrMeta').textContent = `Topik: ${wrCurTopic} · Teks & Grafik dipisah otomatis`;
+        } else {
+          wrVisual = res.visual || null;
+          $('wrVisual').innerHTML = '';
+          $('wrVisual').hidden = true;
+          $('wrImgPreview').hidden = false;
+          if ($('wrImgToggle')) $('wrImgToggle').hidden = true;
+          $('wrMeta').textContent = `Topik: ${wrCurTopic} · Grafik dipotong otomatis dari gambar`;
+        }
       } catch (e) {
         wrCur =
           'The visual information below presents data for IELTS Academic Writing Task 1.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.';
         wrCurTopic = 'Gambar Pilihan Kandidat';
         $('wrQ').textContent = wrCur;
+        $('wrVisual').innerHTML = '';
+        $('wrVisual').hidden = true;
+        $('wrImgPreview').src = dataUrl;
+        $('wrImgPreview').hidden = false;
         $('wrMeta').textContent = `Soal standar gambar (${e.message})`;
       }
       resetForNewAttempt();

@@ -305,3 +305,38 @@ export function showTestExitModal({
     document.body.appendChild(backdrop);
   });
 }
+
+export function cropImageByBox(dataUrl, box) {
+  if (!dataUrl || !Array.isArray(box) || box.length !== 4 || typeof document === 'undefined') {
+    return Promise.resolve(dataUrl || '');
+  }
+  const [ymin, xmin, ymax, xmax] = box.map(Number);
+  if (![ymin, xmin, ymax, xmax].every(Number.isFinite) || ymax <= ymin || xmax <= xmin) {
+    return Promise.resolve(dataUrl);
+  }
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const sy = Math.max(0, Math.floor((ymin / 1000) * img.naturalHeight));
+      const sx = Math.max(0, Math.floor((xmin / 1000) * img.naturalWidth));
+      const ey = Math.min(img.naturalHeight, Math.ceil((ymax / 1000) * img.naturalHeight));
+      const ex = Math.min(img.naturalWidth, Math.ceil((xmax / 1000) * img.naturalWidth));
+      const w = ex - sx;
+      const h = ey - sy;
+      if (w < 40 || h < 40) return resolve(dataUrl);
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return resolve(dataUrl);
+      ctx.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+      try {
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}

@@ -192,7 +192,9 @@ export function renderTask1Visual(visual, sourceLabel, groundingSources, uploade
 
   const srcText = links
     ? `<span><b>Sumber Terverifikasi:</b> ${sourceLabel ? `${esc(sourceLabel)} — ` : ''}${links}</span>`
-    : `<span><b>Sumber Data:</b> ${sourceLabel ? `${esc(sourceLabel)} (data simulasi/AI)` : 'Simulasi data latihan (AI)'}</span>`;
+    : visual.reconstructed
+      ? `<span><b>Sumber Grafik:</b> Direkonstruksi otomatis dari gambar yang Anda upload (teks soal dipisah di atas)</span>`
+      : `<span><b>Sumber Data:</b> ${sourceLabel ? `${esc(sourceLabel)} (data simulasi/AI)` : 'Simulasi data latihan (AI)'}</span>`;
 
   return `<div class="chart-box">
     ${visual.title ? `<div class="chart-title">${esc(visual.title)}</div>` : ''}

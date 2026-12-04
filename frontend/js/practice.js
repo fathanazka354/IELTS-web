@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderFormulasTable, renderReviewCard } from './report.js';
-import { focusBtnHtml, icon, isFocusMode, loadingCardHtml, renderBandOptions, setFocusMode, showTestExitModal, spinnerHtml } from './ui.js';
+import { cropImageByBox, focusBtnHtml, icon, isFocusMode, loadingCardHtml, renderBandOptions, setFocusMode, showTestExitModal, spinnerHtml } from './ui.js';
 
 export function createPracticeController({
   type,
@@ -35,6 +35,8 @@ export function createPracticeController({
     imageBase64: '',
     imageMimeType: '',
     imageDataUrl: '',
+    croppedImageUrl: '',
+    showRawImg: false,
     brainstorm: '',
     planData: null,
     selectedOptionId: '',
@@ -75,6 +77,10 @@ export function createPracticeController({
     st.checkSummary = null;
     st.finalReport = null;
     st.error = '';
+    if (!keepPrompt) {
+      st.croppedImageUrl = '';
+      st.showRawImg = false;
+    }
   }
 
   function getSelectedOptionLabel() {
@@ -85,8 +91,11 @@ export function createPracticeController({
 
   function promptBlockHtml() {
     if (!st.question) return '';
+    const hasBothVisualAndCrop = Boolean(st.visual && (st.croppedImageUrl || st.imageDataUrl));
     const visHtml = isWriting
-      ? renderTask1Visual(st.imageDataUrl ? null : st.visual, st.sourceLabel, st.groundingSources, st.imageDataUrl || undefined)
+      ? st.visual && !st.showRawImg
+        ? renderTask1Visual(st.visual, st.sourceLabel, st.groundingSources, undefined)
+        : renderTask1Visual(null, st.sourceLabel, st.groundingSources, st.croppedImageUrl || st.imageDataUrl || undefined)
       : '';
     return `<div class="card">
       <div class="row-between">
@@ -100,6 +109,11 @@ export function createPracticeController({
       </div>
       <p class="q">${esc(st.question)}</p>
       ${visHtml}
+      ${
+        isWriting && hasBothVisualAndCrop
+          ? `<div class="row no-print" style="margin-top:8px"><button type="button" class="btn-sm ghost" data-pr-action="toggle_raw_img">${st.showRawImg ? 'Show Reconstructed Chart' : 'Compare Cropped Original'}</button></div>`
+          : ''
+      }
     </div>`;
   }
 
@@ -758,9 +772,17 @@ export function createPracticeController({
               imageMimeType: st.imageMimeType,
               part: st.part,
             });
+            const cropped = res.chartCropBox ? await cropImageByBox(dataUrl, res.chartCropBox) : dataUrl;
+            st.croppedImageUrl = cropped;
+            st.showRawImg = false;
             st.question = res.question;
             st.actualTopic = res.topic || 'Uploaded Candidate Chart';
+            st.visual = !res.preferCroppedImage && res.visual ? res.visual : null;
+            st.sourceLabel = 'Scanned Question Image';
           } catch {
+            st.croppedImageUrl = dataUrl;
+            st.showRawImg = false;
+            st.visual = null;
             st.question =
               'The visual information below presents data for IELTS Academic Writing Task 1.\n\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant.';
             st.actualTopic = 'Uploaded Candidate Chart';
@@ -822,6 +844,12 @@ export function createPracticeController({
           st.imageBase64 = '';
           st.imageMimeType = '';
           st.imageDataUrl = '';
+          st.croppedImageUrl = '';
+          st.showRawImg = false;
+          render();
+        } else if (act === 'toggle_raw_img') {
+          syncDraftsFromDom();
+          st.showRawImg = !st.showRawImg;
           render();
         } else if (act === 'analyze_brainstorm') runBrainstormAnalysis();
         else if (act === 'go_step3') {

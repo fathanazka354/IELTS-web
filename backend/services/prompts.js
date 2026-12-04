@@ -248,15 +248,24 @@ Write all questions in natural exam English.`;
 }
 
 function buildQuestionFromImagePrompt(part = 'Task 1') {
-  return `You are an official IELTS Academic test writer.
-Carefully inspect the uploaded Task 1 image (it may contain one or multiple charts, pie charts, tables, line/bar graphs, maps, or process diagrams, and may or may not already include prompt text).
-1. Identify the concise topic name (2-6 words in English, e.g. "Library Users & Satisfaction").
-2. Write the exact, natural IELTS Academic Writing ${part} prompt for THIS uploaded image:
-   - If the image already shows a printed IELTS question prompt, transcribe it cleanly.
-   - If the image only shows the chart/table/diagram without the prompt sentence, write an authentic IELTS prompt accurately naming all visual components (e.g., "The pie chart shows ... while the table compares ...") followed by "\\n\\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant."
+  return `You are an official IELTS Academic test writer and visual data extractor.
+Carefully inspect the uploaded ${part} image (which may be a full exam screenshot containing prompt instructions/text above the chart/diagram, OR a raw chart/table/diagram image).
+Separate the TEXT prompt from the VISUAL graphic cleanly:
+1. "topic": Concise topic title (2-6 words in English, e.g. "Library Users and Satisfaction").
+2. "question": Clean IELTS Academic Writing ${part} prompt text ONLY (separate from the chart).
+   - If the image already shows printed prompt text, transcribe ONLY the task prompt sentence + standard summary instruction (omit exam headers like "WRITING TASK 1", "You should spend about 20 minutes on this task.", and "Write at least 150 words.").
+   - If the image only shows charts/diagrams without text, write an authentic IELTS prompt naming all visual components followed by "\\n\\nSummarise the information by selecting and reporting the main features, and make comparisons where relevant."
+3. "visual": Reconstruct quantitative charts/tables directly from the image figures so we can render crisp dedicated graphics:
+   - Single chart: {"type":"line|bar|pie|table","title":"","unit":"","labels":[],"series":[{"name":"","values":[]}]}
+   - Multiple charts/tables (e.g. a Pie chart + a Table, or two Pies/Bars): {"type":"mixed","title":"","charts":[{"type":"pie|table|bar|line","title":"","unit":"","labels":[],"series":[{"name":"","values":[]}]}]}
+   - Read exact numbers, labels, and column names carefully. For "pie", "series" has 1 item containing the slice values.
+   - If the image is a spatial Map or complex illustrated Process Diagram that cannot be accurately captured in numbers/tables, set "preferCroppedImage": true and provide either a compact {"type":"process","title":"","steps":[...]} / {"type":"map","title":"","beforeLabel":"","afterLabel":"","beforeFeatures":[],"afterFeatures":[]} OR null.
+   - Otherwise set "preferCroppedImage": false.
+4. "chartCropBox": [ymin, xmin, ymax, xmax] integers from 0 to 1000 enclosing ONLY the chart(s)/table(s)/diagram(s) graphic region (strictly EXCLUDING the top instruction text like "WRITING TASK 1", "Summarise the information...", and "Write at least 150 words.").
+
 Reply with ONLY valid JSON, no markdown:
-{"topic":"","question":""}
-Write in natural British/International exam English.`;
+{"topic":"","question":"","preferCroppedImage":false,"chartCropBox":[0,0,1000,1000],"visual":null}
+Write all text in natural British/International exam English.`;
 }
 
 function buildWritingGamePrompt({

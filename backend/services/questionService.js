@@ -122,9 +122,21 @@ async function generateQuestionFromImage({ imageBase64, imageMimeType, part = 'T
   if (!out?.question) {
     throw new Error('AI gagal membaca soal dari gambar');
   }
+  const box =
+    Array.isArray(out.chartCropBox) &&
+    out.chartCropBox.length === 4 &&
+    out.chartCropBox.every((n) => Number.isFinite(Number(n)))
+      ? out.chartCropBox.map((n) => Math.max(0, Math.min(1000, Math.round(Number(n)))))
+      : null;
+
+  const visual = out.visual && typeof out.visual === 'object' ? { ...out.visual, reconstructed: true } : null;
+
   return {
     topic: out.topic || 'Uploaded Chart',
     question: out.question,
+    visual,
+    chartCropBox: box,
+    preferCroppedImage: Boolean(out.preferCroppedImage),
     source: 'uploaded_image',
     provider: config.aiProvider,
     model: getActiveModel(),
