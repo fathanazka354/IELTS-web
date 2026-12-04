@@ -5,7 +5,7 @@ import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode } from './ui.js';
+import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal } from './ui.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
@@ -491,12 +491,56 @@ export function createWritingModule(
     onRouteChange({ tab: 'writing', params: getRouteParams() }, { replace: true });
   }
 
-  $('wrModeSim').onclick = () => {
-    setMode('sim');
-    if (!wrCur) wrPickAI();
-  };
-  $('wrModePractice').onclick = () => setMode('practice');
-  if ($('wrModeGames')) $('wrModeGames').onclick = () => setMode('games');
+  function getActiveGuard() {
+    if (wrMode === 'sim' && !$('wrWork').hidden && !wrSubmitting && $('wrAns').value.trim().length > 0) {
+      const words = $('wrAns').value.trim().split(/\s+/).filter(Boolean).length;
+      return {
+        active: true,
+        canFinishAndGrade: words >= 5,
+        title: 'Esai Writing Sedang Dikerjakan',
+        message:
+          words >= 5
+            ? 'Anda sudah menulis esai pada sesi ini. Apakah ingin menyelesaikan & menilai esai sekarang, atau tetap lanjut menulis?'
+            : 'Anda memiliki catatan esai yang belum dinilai. Keluar dari tes ini?',
+        finishAndGrade: () => submitWriting({ autoSubmitted: false }),
+        abortTest: () => {
+          wrStopT();
+          $('wrAns').value = '';
+          wrWc();
+        },
+      };
+    }
+    if (wrMode === 'practice' && practice.hasUnsavedWork()) {
+      return {
+        active: true,
+        canFinishAndGrade: false,
+        title: 'Latihan Terpandu Writing Berlangsung',
+        message: 'Draf brainstorming atau paragraf latihan Anda belum diselesaikan. Keluar dari mode latihan ini?',
+        abortTest: () => practice.discardSession(),
+      };
+    }
+    return { active: false };
+  }
+
+  async function switchModeSafely(nextMode) {
+    if (nextMode === wrMode) return;
+    const guard = getActiveGuard();
+    if (guard.active) {
+      const choice = await showTestExitModal(guard);
+      if (choice === 'stay') return;
+      if (choice === 'finish' && guard.finishAndGrade) {
+        await guard.finishAndGrade();
+        return;
+      }
+      guard.abortTest?.();
+    }
+    setMode(nextMode);
+    if (nextMode === 'sim' && !wrCur) wrPickAI();
+  }
+
+  $('wrModeSim').onclick = () => switchModeSafely('sim');
+  $('wrModePractice').onclick = () => switchModeSafely('practice');
+  if ($('wrModeGames')) $('wrModeGames').onclick = () => switchModeSafely('games');
   $('wrAns').oninput = wrWc;
   $('wrGen').onclick = () => {
     if ($('wrSource')) $('wrSource').value = 'ai';
@@ -617,5 +661,6 @@ export function createWritingModule(
     loadFromHistory,
     getRouteParams,
     applyRouteParams,
+    getActiveGuard,
   };
 }

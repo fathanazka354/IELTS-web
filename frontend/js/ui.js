@@ -53,6 +53,8 @@ const LUCIDE_PATHS = {
     '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/>',
   sliders:
     '<line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="1" x2="7" y1="14" y2="14"/><line x1="9" x2="15" y1="8" y2="8"/><line x1="17" x2="23" y1="16" y2="16"/>',
+  'shield-check':
+    '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
 };
 
 export function icon(name, size = 15, extraClass = '') {
@@ -193,4 +195,44 @@ export function setButtonLoading(btn, isLoading, loadingText = '') {
       delete btn.dataset.origHtml;
     }
   }
+}
+
+export function showTestExitModal({
+  title = 'Tes Sedang Berlangsung',
+  message = 'Anda sedang mengerjakan tes. Apakah ingin menyelesaikan dan menilai tes sekarang, atau lanjut mengerjakan?',
+  canFinishAndGrade = true,
+} = {}) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.innerHTML = `<div class="modal-card">
+      <div class="row" style="gap:8px;margin-bottom:6px">${icon('shield-check', 18)}<h3 class="card-title" style="margin:0">${esc(title)}</h3></div>
+      <p class="m" style="margin:0">${esc(message)}</p>
+      <div class="modal-actions">
+        <button type="button" class="ghost" data-modal-act="stay">Lanjutkan Tes</button>
+        <button type="button" data-modal-act="leave">Keluar Tanpa Menilai</button>
+        ${canFinishAndGrade ? '<button type="button" class="p" data-modal-act="finish">Selesaikan &amp; Nilai</button>' : ''}
+      </div>
+    </div>`;
+
+    const close = (choice) => {
+      document.removeEventListener('keydown', onKey);
+      backdrop.remove();
+      resolve(choice);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') close('stay');
+    };
+
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) close('stay');
+    };
+    backdrop.querySelectorAll('[data-modal-act]').forEach((btn) => {
+      btn.onclick = () => close(btn.dataset.modalAct);
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(backdrop);
+  });
 }

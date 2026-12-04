@@ -816,6 +816,19 @@ export function createPracticeController({
 
   return {
     render,
+    hasUnsavedWork: () => {
+      syncDraftsFromDom();
+      return (
+        st.step >= 1 &&
+        st.step <= 3 &&
+        (Boolean(st.brainstorm.trim()) || st.sections.some((s) => Boolean(s.draft.trim() || s.audioBase64)))
+      );
+    },
+    discardSession: () => {
+      setFocusMode(false);
+      resetPracticeProgress({ keepPrompt: false });
+      render();
+    },
     setConfig: ({ part, subType, topic, targetBand } = {}) => {
       if (part) st.part = part;
       if (subType !== undefined) st.subType = subType;

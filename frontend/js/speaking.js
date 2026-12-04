@@ -5,7 +5,7 @@ import { renderReviewCard, renderOverallReport } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode } from './ui.js';
+import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal } from './ui.js';
 
 export const PART_CFG = {
   'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
@@ -814,9 +814,66 @@ export function createSpeakingModule(
     onRouteChange({ tab: 'speaking', params: getRouteParams() }, { replace: true });
   }
 
-  $('spModeSim').onclick = () => setMode('sim');
-  $('spModePractice').onclick = () => setMode('practice');
-  if ($('spModeGames')) $('spModeGames').onclick = () => setMode('games');
+  function getActiveGuard() {
+    if (spMode === 'sim' && sp.active) {
+      return {
+        active: true,
+        canFinishAndGrade: true,
+        title: 'Tes Speaking Sedang Berlangsung',
+        message: 'Anda sedang berada di tengah sesi Speaking. Apakah ingin menyelesaikan & menilai jawaban sekarang, atau tetap lanjut mengerjakan?',
+        finishAndGrade: async () => {
+          clearInterval(sp.tickId);
+          sp.tickId = null;
+          const clip = sp.recOn ? await stopRec() : sp.lastClip;
+          const pName = currentPartName();
+          const frames = getPartFrames(pName);
+          const frame = frames[sp.frameIdx] || { topic: '', questions: [''] };
+          if (clip || $('spNote').value.trim()) {
+            sp.answers[pName].push({
+              question: frame.questions[sp.qIdx],
+              topic: frame.topic,
+              response: $('spNote').value.trim(),
+              audioBase64: clip?.audioBase64 || undefined,
+              audioMimeType: clip?.audioMimeType || undefined,
+              durationSec: clip?.durationSec || 0,
+            });
+          }
+          if (sp.evalMode === 'per_part') await finishCurrentPart();
+          else await evaluateAllAtEnd();
+        },
+        abortTest: () => exitToSetup(),
+      };
+    }
+    if (spMode === 'practice' && practice.hasUnsavedWork()) {
+      return {
+        active: true,
+        canFinishAndGrade: false,
+        title: 'Latihan Terpandu Sedang Berlangsung',
+        message: 'Draf brainstorming atau jawaban latihan Anda belum diselesaikan. Keluar dari mode latihan ini?',
+        abortTest: () => practice.discardSession(),
+      };
+    }
+    return { active: false };
+  }
+
+  async function switchModeSafely(nextMode) {
+    if (nextMode === spMode) return;
+    const guard = getActiveGuard();
+    if (guard.active) {
+      const choice = await showTestExitModal(guard);
+      if (choice === 'stay') return;
+      if (choice === 'finish' && guard.finishAndGrade) {
+        await guard.finishAndGrade();
+        return;
+      }
+      guard.abortTest?.();
+    }
+    setMode(nextMode);
+  }
+
+  $('spModeSim').onclick = () => switchModeSafely('sim');
+  $('spModePractice').onclick = () => switchModeSafely('practice');
+  if ($('spModeGames')) $('spModeGames').onclick = () => switchModeSafely('games');
   $('spScope').onchange = () => {
     updateSourceUi();
     syncRoute();
@@ -839,5 +896,6 @@ export function createSpeakingModule(
     startFromHistory,
     getRouteParams,
     applyRouteParams,
+    getActiveGuard,
   };
 }

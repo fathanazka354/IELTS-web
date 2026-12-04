@@ -5,11 +5,12 @@ import { createSpeakingModule, PART_CFG } from './speaking.js';
 import { createWritingModule } from './writing.js';
 import { createHistoryModule } from './history.js';
 import { navigateRoute, parseRoute } from './router.js';
-import { hydrateDomIcons, initFocusMode, setFocusMode } from './ui.js';
+import { hydrateDomIcons, initFocusMode, setFocusMode, showTestExitModal } from './ui.js';
 
 let localQuestions = {};
 let allTopics = [];
 let writingSubtypes = {};
+let currentTab = 'speaking';
 
 const updateLocalQuestions = (nextBank) => {
   if (nextBank && typeof nextBank === 'object') {
@@ -32,8 +33,30 @@ const writing = createWritingModule(
 );
 const history = createHistoryModule(handleRetestFromHistory, navigateRoute);
 
+function getCurrentTabGuard() {
+  if (currentTab === 'speaking') return speaking.getActiveGuard();
+  if (currentTab === 'writing') return writing.getActiveGuard();
+  return { active: false };
+}
+
+async function requestTabSwitch(nextTab) {
+  if (nextTab === currentTab) return;
+  const guard = getCurrentTabGuard();
+  if (guard.active) {
+    const choice = await showTestExitModal(guard);
+    if (choice === 'stay') return;
+    if (choice === 'finish' && guard.finishAndGrade) {
+      await guard.finishAndGrade();
+      return;
+    }
+    guard.abortTest?.();
+  }
+  showTab(nextTab);
+}
+
 function showTab(tab, { historyMode = 'push', route = null } = {}) {
   setFocusMode(false);
+  currentTab = tab;
   $('spSection').hidden = tab !== 'speaking';
   $('wrSection').hidden = tab !== 'writing';
   $('hist').hidden = tab !== 'history';
@@ -127,9 +150,16 @@ async function init() {
   hydrateDomIcons();
   initFocusMode();
   initAudioPlayButtons();
-  $('tS').onclick = () => showTab('speaking');
-  $('tW').onclick = () => showTab('writing');
-  $('tH').onclick = () => showTab('history');
+  $('tS').onclick = () => requestTabSwitch('speaking');
+  $('tW').onclick = () => requestTabSwitch('writing');
+  $('tH').onclick = () => requestTabSwitch('history');
+
+  window.addEventListener('beforeunload', (e) => {
+    if (getCurrentTabGuard().active) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 
   const [qData, tData] = await Promise.all([api.getQuestions(), api.getTopics()]);
   localQuestions = qData;
