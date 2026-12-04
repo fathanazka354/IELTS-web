@@ -575,8 +575,37 @@ export function createGamesModule({
     </div>`;
   }
 
+  function getActiveItem() {
+    if (gm.view === 'speaking_spin') return gm.spinItem;
+    if (gm.view === 'collocation_match') return gm.colSet;
+    if (gm.view === 'register_duel') return gm.regSet;
+    if (gm.view === 'overview_hunter') return gm.ovPuzzle;
+    if (gm.view === 'gap_fill') return gm.gapPuzzle;
+    if (gm.view === 'order_scramble') return gm.orderPuzzle;
+    if (gm.view === 'upgrade_spot') return gm.upgradePuzzle;
+    return null;
+  }
+
   function customBuilderHtml() {
     const isCustomCat = gm.customCategory === '__custom__';
+    const item = getActiveItem();
+    const followUps =
+      Array.isArray(item?.promptRecommendations) && item.promptRecommendations.length
+        ? item.promptRecommendations
+        : [];
+    gm.activeRecs = followUps;
+
+    const followUpsHtml = followUps
+      .slice(0, 3)
+      .map(
+        (r, idx) => `<button type="button" class="gm-rec-btn" data-rec-idx="${idx}" ${gm.busy ? 'disabled' : ''}>
+          <span class="gm-rec-title">${icon('sparkles', 13)} ${esc(r.label || 'Develop Next Angle')}</span>
+          <span class="gm-rec-prompt">${esc(r.prompt || '')}</span>
+          ${r.tag ? `<span class="gm-tag-pill" style="margin-top:2px">#${esc(r.tag)}</span>` : ''}
+        </button>`
+      )
+      .join('');
+
     const startersHtml = CUSTOM_PROMPT_STARTERS.map(
       (s, i) => `<button type="button" class="btn-sm" data-custom-starter="${i}" title="${esc(s.prompt)}">${icon('lightbulb', 13)} ${esc(s.label)}</button>`
     ).join('');
@@ -606,6 +635,17 @@ export function createGamesModule({
           ? `<input id="gmCustomCatText" type="text" placeholder="Ketik nama kategori custom Anda (mis. Macroeconomics / Startup)..." value="${esc(gm.customCategoryInput)}" />`
           : ''
       }
+      ${
+        followUps.length
+          ? `<div class="gm-rec-box" style="margin-top:0;background:var(--c)">
+              <div class="row-between">
+                <b style="font-size:12.5px">${icon('lightbulb', 14)} Recommended Prompts to Develop Further</b>
+                <span class="m" style="font-size:11.5px">Klik untuk langsung generate soal lanjutan</span>
+              </div>
+              <div class="gm-rec-grid">${followUpsHtml}</div>
+            </div>`
+          : ''
+      }
       <div>
         <div class="m" style="font-size:11.5px;margin-bottom:6px">Prompt &amp; Tag Starter Ideas (klik untuk mengisi):</div>
         <div class="gm-tag-row" style="margin-top:0">${startersHtml}</div>
@@ -632,42 +672,15 @@ export function createGamesModule({
     const tags = Array.isArray(item.tags) && item.tags.length
       ? item.tags
       : [item.part, item.subType].filter((x) => x && x !== cat);
-    const recs =
-      Array.isArray(item.promptRecommendations) && item.promptRecommendations.length
-        ? item.promptRecommendations
-        : CUSTOM_PROMPT_STARTERS.slice(0, 3).map((s) => ({
-            label: s.label,
-            prompt: s.prompt,
-            tag: s.tags[0] || s.category,
-            category: s.category,
-          }));
-    gm.activeRecs = recs;
 
     const tagsHtml = tags
       .slice(0, 5)
       .map((t) => `<span class="gm-tag-pill">${icon('tag', 12)} #${esc(t)}</span>`)
       .join('');
-    const recsHtml = recs
-      .slice(0, 3)
-      .map(
-        (r, idx) => `<button type="button" class="gm-rec-btn" data-rec-idx="${idx}" ${gm.busy ? 'disabled' : ''}>
-          <span class="gm-rec-title">${icon('sparkles', 13)} ${esc(r.label || 'Develop Next Angle')}</span>
-          <span class="gm-rec-prompt">${esc(r.prompt || '')}</span>
-          ${r.tag ? `<span class="gm-tag-pill" style="margin-top:2px">#${esc(r.tag)}</span>` : ''}
-        </button>`
-      )
-      .join('');
 
     return `<div class="gm-tag-row">
       ${cat ? `<span class="gm-tag-pill cat">${icon('layers', 12)} Category: ${esc(cat)}</span>` : ''}
       ${tagsHtml}
-    </div>
-    <div class="gm-rec-box">
-      <div class="row-between">
-        <b style="font-size:13px">${icon('lightbulb', 14)} Recommended Prompts to Develop Further</b>
-        <span class="m" style="font-size:11.5px">Klik salah satu untuk langsung generate soal lanjutan</span>
-      </div>
-      <div class="gm-rec-grid">${recsHtml}</div>
     </div>`;
   }
 
