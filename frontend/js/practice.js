@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderFormulasTable, renderReviewCard } from './report.js';
-import { focusBtnHtml, icon, renderBandOptions, setFocusMode } from './ui.js';
+import { focusBtnHtml, icon, loadingCardHtml, renderBandOptions, setFocusMode, spinnerHtml } from './ui.js';
 
 export function createPracticeController({
   type,
@@ -221,7 +221,7 @@ export function createPracticeController({
             ? `<button type="button" class="p" data-pr-action="use_custom" ${st.busy ? 'disabled' : ''}>Use This Official Prompt</button>`
             : st.sourceMode === 'local'
               ? `<button type="button" class="p" data-pr-action="gen_local" ${st.busy ? 'disabled' : ''}>Load Selected / Local Prompt</button>`
-              : `<button type="button" class="p" data-pr-action="gen_ai" ${st.busy ? 'disabled' : ''}>${st.question ? 'Generate New Prompt (AI)' : 'Start with AI Prompt'}</button>
+              : `<button type="button" class="p" data-pr-action="gen_ai" ${st.busy ? 'disabled' : ''}>${st.busy ? `${spinnerHtml('spinner-sm')} Preparing Prompt...` : st.question ? 'Generate New Prompt (AI)' : 'Start with AI Prompt'}</button>
                  <button type="button" data-pr-action="gen_local" ${st.busy ? 'disabled' : ''}>Use Local Prompt</button>`
         }
       </div>
@@ -241,7 +241,7 @@ export function createPracticeController({
       }</p>
       <textarea id="prBrainstorm_${type}" placeholder="Type your brainstorming notes in English here (bullet points or rough ideas)...">${esc(st.brainstorm)}</textarea>
       <div class="row" style="margin-top:12px">
-        <button type="button" class="p" data-pr-action="analyze_brainstorm" ${st.busy ? 'disabled' : ''}>Analyze Brainstorming &amp; Get Coaching ${icon('arrow-right', 15)}</button>
+        <button type="button" class="p" data-pr-action="analyze_brainstorm" ${st.busy ? 'disabled' : ''}>${st.busy ? `${spinnerHtml('spinner-sm')} Analyzing...` : `Analyze Brainstorming &amp; Get Coaching ${icon('arrow-right', 15)}`}</button>
       </div>
     </div>`;
   }
@@ -373,8 +373,8 @@ export function createPracticeController({
     ${sectionCards}
     <div class="card">
       <div class="row-between">
-        <button type="button" data-pr-action="check_all" ${st.busy || !hasDraft ? 'disabled' : ''}>${icon('check', 15)} Check All Sections</button>
-        <button type="button" class="p" data-pr-action="finalize" ${st.busy || !hasDraft ? 'disabled' : ''}>Finish Practice &amp; View Final Guide ${icon('arrow-right', 15)}</button>
+        <button type="button" data-pr-action="check_all" ${st.busy || !hasDraft ? 'disabled' : ''}>${st.busy ? `${spinnerHtml('spinner-sm')} Checking...` : `${icon('check', 15)} Check All Sections`}</button>
+        <button type="button" class="p" data-pr-action="finalize" ${st.busy || !hasDraft ? 'disabled' : ''}>${st.busy ? `${spinnerHtml('spinner-sm')} Finalizing...` : `Finish Practice &amp; View Final Guide ${icon('arrow-right', 15)}`}</button>
       </div>
     </div>`;
   }
@@ -402,7 +402,7 @@ export function createPracticeController({
   function render() {
     if (!container) return;
     const statusBar = st.busy
-      ? `<div class="card m">Your IELTS Coach is analyzing your work...</div>`
+      ? loadingCardHtml('Your IELTS Coach is analyzing your input...', 'Checking structure, Target Band accuracy, collocations & grammar formulas.')
       : st.error
         ? `<div class="card del">${esc(st.error)}</div>`
         : '';
@@ -414,7 +414,7 @@ export function createPracticeController({
     else if (st.step === 3) body = stepperHtml() + step3Html();
     else if (st.step === 4) body = stepperHtml() + step4Html();
 
-    container.innerHTML = body + statusBar;
+    container.innerHTML = statusBar + body;
     bindEvents();
   }
 

@@ -115,6 +115,7 @@ main { max-width: 960px; margin: 0 auto; padding: 20px 16px 52px; }
 .nav-tabs button.on { background: var(--p); color: #fff; }
 @media (prefers-color-scheme: dark) {
   .nav-tabs button.on, button.p, .play-btn.playing, .pr-step.on { color: #111318; }
+  button.p .spinner { border-color: rgba(17, 19, 24, .25); border-top-color: #111318; }
 }
 
 /* Surfaces & Unified Control Heights */
@@ -366,6 +367,40 @@ body.focus-mode .gm-toolbar-controls {
   .gm-bank { position: static; }
   .gm-bank-list { flex-direction: row; flex-wrap: wrap; }
 }
+
+/* Simple Professional Loading Indicators */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes barSlide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid var(--b);
+  border-top-color: var(--p);
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: spin .72s linear infinite;
+}
+.spinner-sm { width: 14px; height: 14px; border-width: 2px; }
+.spinner-lg { width: 24px; height: 24px; border-width: 2.5px; }
+button.p .spinner, button.danger .spinner { border-color: rgba(255, 255, 255, .35); border-top-color: #fff; }
+.loading-inline { display: inline-flex; align-items: center; gap: 7px; color: var(--m); font-size: 13.5px; }
+.loading-card { position: relative; overflow: hidden; }
+.loading-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 35%;
+  height: 3px;
+  background: var(--p);
+  border-radius: 999px;
+  animation: barSlide 1.25s ease-in-out infinite;
+}
+.loading-row { display: flex; align-items: center; gap: 12px; }
+.loading-title { font-weight: 600; font-size: 14.5px; color: var(--t); }
 
 @media (max-width: 640px) {
   .form-grid, .timers, .rpt-cols, .hist-stats, .pr-stepper { grid-template-columns: 1fr; }

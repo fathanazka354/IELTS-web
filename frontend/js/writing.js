@@ -5,7 +5,7 @@ import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon, setFocusMode } from './ui.js';
+import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode } from './ui.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
 
@@ -209,12 +209,12 @@ export function createWritingModule(
     const part = $('wrPart').value;
     const topic = $('wrTopic').value;
     $('wrUploadBox').hidden = part !== 'Task 1';
-    $('wrGen').disabled = true;
+    setButtonLoading($('wrGen'), true, 'Membuat Soal...');
     $('wrRnd').disabled = true;
-    $('wrMeta').textContent = 'Examiner sedang menyiapkan soal & data visual...';
+    $('wrMeta').innerHTML = loadingInlineHtml('Examiner sedang menyiapkan soal & data visual...');
     $('wrQ').textContent = '';
-    $('wrVisual').hidden = true;
-    $('wrVisual').innerHTML = '';
+    $('wrVisual').hidden = false;
+    $('wrVisual').innerHTML = loadingCardHtml('Menyiapkan prompt & visual data...', 'Mengambil topik dan menyusun soal bergaya IELTS.');
 
     try {
       const subType = $('wrSubType')?.value || undefined;
@@ -231,6 +231,9 @@ export function createWritingModule(
       if (visHtml) {
         $('wrVisual').innerHTML = visHtml;
         $('wrVisual').hidden = false;
+      } else {
+        $('wrVisual').innerHTML = '';
+        $('wrVisual').hidden = true;
       }
 
       $('wrMeta').textContent = `Topik: ${wrCurTopic} · Soal AI (${j.model || j.provider || 'AI'})${
@@ -242,7 +245,7 @@ export function createWritingModule(
       if (wrMode !== 'sim') return;
       wrPickLocal(`Fallback bank soal lokal (${e.message})`);
     } finally {
-      $('wrGen').disabled = false;
+      setButtonLoading($('wrGen'), false);
       $('wrRnd').disabled = false;
     }
   }
@@ -289,11 +292,12 @@ export function createWritingModule(
     setEditorLocked(true);
 
     showResultView(
-      `<div class="card">${
+      loadingCardHtml(
         autoSubmitted
-          ? 'Waktu habis! Jawaban terkunci dan dikirim otomatis — Examiner sedang menilai esai Anda...'
-          : 'Examiner sedang menilai esai Anda...'
-      }</div>`
+          ? 'Waktu habis! Jawaban terkunci dan dikirim otomatis — Examiner sedang menilai...'
+          : 'Examiner sedang menilai esai Anda...',
+        'Mengecek Task Achievement, Coherence, Collocations & Grammar Formulas.'
+      )
     );
 
     try {
@@ -379,7 +383,7 @@ export function createWritingModule(
       $('wrVisual').innerHTML = '';
 
       const part = $('wrPart').value;
-      $('wrMeta').textContent = 'Examiner sedang membaca gambar Anda & menyusun teks soal...';
+      $('wrMeta').innerHTML = loadingInlineHtml('Examiner sedang membaca gambar Anda & menyusun teks soal...');
       $('wrQ').textContent = '';
 
       try {

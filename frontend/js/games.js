@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
-import { focusBtnHtml, icon, renderBandOptions, renderStatChip, setFocusMode } from './ui.js';
+import { focusBtnHtml, icon, loadingCardHtml, renderBandOptions, renderStatChip, setFocusMode, spinnerHtml } from './ui.js';
 import {
   BUILTIN_COLLOCATION_SETS,
   BUILTIN_GAP_FILL_PUZZLES,
@@ -497,7 +497,7 @@ export function createGamesModule({
             ${topics.map((t) => `<option value="${esc(t)}" ${gm.selectedTopic === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
           </select>
           <button type="button" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next Built-in</button>
-          <button type="button" class="p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${icon('sparkles', 14)} Generate AI Game</button>
+          <button type="button" class="p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} Generate AI Game`}</button>
         </div>
       </div>
     </div>`;
@@ -657,7 +657,7 @@ export function createGamesModule({
       <textarea id="gmSpinDraft" style="min-height:95px;margin-top:10px" placeholder="Or quickly type your 2-3 sentence spoken answer here before the timer ends...">${esc(gm.spinDraft)}</textarea>
       <div class="row-between" style="margin-top:10px">
         <button type="button" data-gm-builtin="1">${icon('dice', 15)} Spin Another Prompt</button>
-        <button type="button" class="p" data-spin-review="1" ${gm.busy ? 'disabled' : ''}>Get AI Quick Feedback ${icon('arrow-right', 15)}</button>
+        <button type="button" class="p" data-spin-review="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Evaluating...` : `Get AI Quick Feedback ${icon('arrow-right', 15)}`}</button>
       </div>
     </div>
     ${gm.spinShowModel ? bandSamplesCardHtml(it.samplesByBand, 'Sample Answers by Band Level (6.0 – 9.0)') : ''}
@@ -783,7 +783,7 @@ export function createGamesModule({
   function render() {
     if (!container) return;
     const statusHtml = gm.busy
-      ? '<div class="card m">Generating AI game / evaluating response...</div>'
+      ? loadingCardHtml('Generating AI game / evaluating response...', `Calibrating challenge to Target Band ${gm.targetBand}.`)
       : gm.error
         ? `<div class="card del">${esc(gm.error)}</div>`
         : '';
@@ -798,7 +798,7 @@ export function createGamesModule({
     else if (gm.view === 'order_scramble') html = orderScrambleHtml();
     else if (gm.view === 'upgrade_spot') html = upgradeSpotHtml();
 
-    container.innerHTML = html + statusHtml;
+    container.innerHTML = statusHtml + html;
     bindEvents();
   }
 

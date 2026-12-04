@@ -156,3 +156,39 @@ export function initFocusMode() {
     }
   });
 }
+
+export function spinnerHtml(sizeClass = '') {
+  return `<span class="${['spinner', sizeClass].filter(Boolean).join(' ')}" aria-hidden="true"></span>`;
+}
+
+export function loadingInlineHtml(text) {
+  return `<span class="loading-inline">${spinnerHtml('spinner-sm')}<span>${esc(text)}</span></span>`;
+}
+
+export function loadingCardHtml(title, subtitle = '') {
+  return `<div class="card loading-card" role="status" aria-live="polite">
+    <div class="loading-bar" aria-hidden="true"></div>
+    <div class="loading-row">
+      ${spinnerHtml('spinner-lg')}
+      <div>
+        <div class="loading-title">${esc(title)}</div>
+        ${subtitle ? `<div class="m">${esc(subtitle)}</div>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+export function setButtonLoading(btn, isLoading, loadingText = '') {
+  if (!btn) return;
+  if (isLoading) {
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `${spinnerHtml('spinner-sm')}<span>${esc(loadingText || btn.textContent.trim())}</span>`;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.origHtml) {
+      btn.innerHTML = btn.dataset.origHtml;
+      delete btn.dataset.origHtml;
+    }
+  }
+}

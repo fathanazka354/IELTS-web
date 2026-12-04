@@ -5,7 +5,7 @@ import { renderReviewCard, renderOverallReport } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { icon, setFocusMode } from './ui.js';
+import { icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode } from './ui.js';
 
 export const PART_CFG = {
   'Part 1': { totalSec: 270, qSec: 55, prepSec: 0 },
@@ -113,7 +113,7 @@ export function createSpeakingModule(
           resolve(null);
           return;
         }
-        $('spRecSt').textContent = 'Menyimpan audio...';
+        $('spRecSt').innerHTML = loadingInlineHtml('Menyimpan audio...');
         try {
           const { finalBlob, audioMimeType, audioBase64 } = await convertRecordedChunks(sp.chunks, rec.mimeType);
           sp.lastClip = { audioBase64, audioMimeType, durationSec };
@@ -392,7 +392,7 @@ export function createSpeakingModule(
           return;
         }
         if (partName !== 'Part 2') {
-          $('spRecSt').textContent = 'Sisa waktu masih ada — menyiapkan topik baru...';
+          $('spRecSt').innerHTML = loadingInlineHtml('Sisa waktu masih ada — menyiapkan topik baru...');
           const extra = await fetchExtraTopicFrame(partName, frames);
           if (extra?.length && sp.partRem >= MIN_NEXT_Q_SEC) {
             sp.pack.parts[partName].frames = [...frames, ...extra];
@@ -440,7 +440,7 @@ export function createSpeakingModule(
     if (sp.evalMode === 'per_part') {
       setFocusMode(false);
       $('spTest').hidden = true;
-      $('spOut').innerHTML = `<div class="card">Examiner sedang menilai ${esc(partName)}...</div>`;
+      $('spOut').innerHTML = loadingCardHtml(`Examiner sedang menilai ${partName}...`, 'Menganalisis transkrip, kelancaran, pronunciation & collocation.');
       try {
         const report = await evaluateSinglePart(partName);
         sp.partReports.push(report);
@@ -509,7 +509,10 @@ export function createSpeakingModule(
       const items = sp.answers[p] || [];
       const hasContent = items.some((it) => Boolean(it.audioBase64) || (it.response && it.response.trim()));
       if (!hasContent) continue;
-      $('spOut').innerHTML = `<div class="card">Examiner sedang menilai ${esc(p)} (${i + 1}/${sp.partsOrder.length})...</div>`;
+      $('spOut').innerHTML = loadingCardHtml(
+        `Examiner sedang menilai ${p} (${i + 1}/${sp.partsOrder.length})...`,
+        'Menganalisis audio, transkrip, pronunciation & grammar formulas.'
+      );
       try {
         sp.partReports.push(await evaluateSinglePart(p));
       } catch (e) {
@@ -544,7 +547,7 @@ export function createSpeakingModule(
       return;
     }
 
-    $('spOut').innerHTML = '<div class="card">Menghitung Band Keseluruhan (Part 1–3)...</div>';
+    $('spOut').innerHTML = loadingCardHtml('Menghitung Band Keseluruhan (Part 1–3)...', 'Menyusun ringkasan penilaian lintas part.');
     try {
       const overall = await api.reviewOverall(sp.partReports);
       $('spOut').innerHTML = renderOverallReport(overall) + restartActionsHtml();
@@ -659,15 +662,15 @@ export function createSpeakingModule(
     sp.answers = {};
     sp.partReports = [];
     $('spOut').innerHTML = '';
-    $('spStart').disabled = true;
-    $('spSetupSt').textContent = 'Meminta izin mikrofon & menyiapkan soal examiner...';
+    setButtonLoading($('spStart'), true, 'Menyiapkan Soal...');
+    $('spSetupSt').innerHTML = loadingInlineHtml('Meminta izin mikrofon & menyiapkan soal examiner...');
 
     if (sourceMode === 'custom') {
       try {
         sp.pack = await buildCustomSpeakingPack(scope);
       } catch (e) {
         $('spSetupSt').textContent = e.message;
-        $('spStart').disabled = false;
+        setButtonLoading($('spStart'), false);
         return;
       }
     }
@@ -676,7 +679,7 @@ export function createSpeakingModule(
       if (sp.autoRec) await ensureMic();
     } catch {
       sp.autoRec = false;
-      $('spSetupSt').textContent = 'Mikrofon tidak diizinkan (mode ketik teks aktif). Memuat soal...';
+      $('spSetupSt').innerHTML = loadingInlineHtml('Mikrofon tidak diizinkan (mode ketik teks aktif). Memuat soal...');
     }
 
     if (sourceMode === 'local') {
@@ -699,7 +702,7 @@ export function createSpeakingModule(
     if (spMode !== 'sim') {
       cleanupMedia();
       sp.active = false;
-      $('spStart').disabled = false;
+      setButtonLoading($('spStart'), false);
       $('spSetupSt').textContent = '';
       return;
     }
@@ -709,7 +712,7 @@ export function createSpeakingModule(
     $('totalBox').hidden = sp.partsOrder.length === 1;
     $('spSetup').hidden = true;
     $('spTest').hidden = false;
-    $('spStart').disabled = false;
+    setButtonLoading($('spStart'), false);
     $('spSetupSt').textContent = '';
     startPart(0);
   };

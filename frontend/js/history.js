@@ -1,7 +1,7 @@
 import { $, esc } from './utils.js';
 import { api } from './api.js';
 import { renderReviewCard, renderOverallReport } from './report.js';
-import { icon } from './ui.js';
+import { icon, loadingCardHtml } from './ui.js';
 
 export function createHistoryModule(onRetest, onRouteChange = () => {}) {
   let histData = [];
@@ -139,7 +139,7 @@ export function createHistoryModule(onRetest, onRouteChange = () => {}) {
     activeDetailId = detailId ? Number(detailId) : null;
     $('histDetail').hidden = true;
     $('histList').hidden = false;
-    $('histList').innerHTML = '<div class="card">Memuat riwayat tes...</div>';
+    $('histList').innerHTML = loadingCardHtml('Memuat riwayat tes...', 'Mengambil data sesi latihan dan simulasi tersimpan.');
     try {
       histData = await api.getHistory();
       renderList();
