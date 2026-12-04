@@ -695,7 +695,7 @@ export function createGamesModule({
       .map((item) => {
         const matched = gm.colMatched.has(item.id);
         const sel = gm.colSelLeft === item.id;
-        return `<button type="button" class="gm-match-btn ${matched ? 'ok' : sel ? 'on' : ''}" data-col-l="${esc(item.id)}" ${matched || timedOut ? 'disabled' : ''}>${esc(item.text)}</button>`;
+        return `<button type="button" class="gm-match-btn ${matched ? 'ok' : sel ? 'on' : ''}" data-col-l="${esc(item.id)}" ${matched || timedOut ? 'disabled' : ''}><span>${esc(item.text)}</span>${matched ? icon('check', 14) : ''}</button>`;
       })
       .join('');
 
@@ -703,9 +703,11 @@ export function createGamesModule({
       .map((item) => {
         const matched = gm.colMatched.has(item.id);
         const wrong = gm.colWrongFlash === item.id;
-        return `<button type="button" class="gm-match-btn ${matched ? 'ok' : wrong ? 'bad' : ''}" data-col-r="${esc(item.id)}" ${matched || timedOut ? 'disabled' : ''}>${esc(item.text)}</button>`;
+        return `<button type="button" class="gm-match-btn right-btn ${matched ? 'ok' : wrong ? 'bad' : ''}" data-col-r="${esc(item.id)}" ${matched || timedOut ? 'disabled' : ''}><span>${esc(item.text)}</span>${matched ? icon('check', 14) : ''}</button>`;
       })
       .join('');
+
+    const selectedLeftItem = gm.colLefts.find((item) => item.id === gm.colSelLeft);
 
     const examplesHtml = pairs
       .filter((p) => gm.colMatched.has(p.id) || timedOut)
@@ -716,13 +718,18 @@ export function createGamesModule({
     <div class="card">
       <div class="row-between">
         <span class="pill">${esc(s.title || 'Collocation Speed Match')} · Target Band ${esc(gm.targetBand)}</span>
-        <span class="m">Matched: <b>${gm.colMatched.size}/${pairs.length}</b> · Click a left card, then its matching partner on the right.</span>
+        <span class="m">Matched: <b>${gm.colMatched.size}/${pairs.length}</b> · Tap a left card, then its matching partner on the right.</span>
       </div>
+      ${
+        selectedLeftItem && !allDone && !timedOut
+          ? `<div class="coach-box" style="margin-top:10px"><b>Selected:</b> "${esc(selectedLeftItem.text)}" + <code>___</code> — tap its partner on the right column.</div>`
+          : ''
+      }
       ${allDone ? `<div class="coach-box"><b>All ${pairs.length} pairs matched with ${gm.timerRem}s left!</b> Speed bonus awarded.</div>` : ''}
       ${timedOut ? `<div class="coach-box"><b class="del">Time’s up!</b> Matched ${gm.colMatched.size}/${pairs.length}. Review the phrases below or start a new round.</div>` : ''}
       <div class="gm-match-grid">
-        <div class="gm-match-col">${leftHtml}</div>
-        <div class="gm-match-col">${rightHtml}</div>
+        <div class="gm-match-col"><div class="gm-match-hdr">1. Phrase Start</div>${leftHtml}</div>
+        <div class="gm-match-col"><div class="gm-match-hdr">2. Matching Partner</div>${rightHtml}</div>
       </div>
       ${examplesHtml ? `<div class="rpt-sec"><h3>Unlocked Collocations &amp; Examples</h3><ul class="rpt-list">${examplesHtml}</ul></div>` : ''}
       ${metaAndRecsHtml(s)}

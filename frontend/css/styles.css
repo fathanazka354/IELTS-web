@@ -419,9 +419,30 @@ code { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monos
 .gm-chip { text-align: left; padding: 7px 10px; border-radius: 6px; background: var(--c); border: 1px solid var(--b); font-weight: 600; font-size: 13.5px; cursor: grab; }
 .gm-chip.used { opacity: .35; cursor: not-allowed; text-decoration: line-through; }
 .gm-ord-card { background: var(--c2); border: 1px solid var(--b-soft); border-radius: 8px; padding: 12px 14px; margin: 8px 0; }
-.gm-match-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-.gm-match-col { display: flex; flex-direction: column; gap: 8px; }
-.gm-match-btn { text-align: left; padding: 10px 12px; border-radius: 8px; border: 1.5px solid var(--b); background: var(--c2); font-weight: 600; font-size: 14px; }
+.gm-match-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 14px; align-items: start; }
+.gm-match-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gm-match-hdr {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--m);
+  padding: 2px 4px;
+}
+.gm-match-btn {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1.5px solid var(--b);
+  background: var(--c2);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.gm-match-btn.right-btn { background: var(--c); border-style: dashed; }
 .gm-match-btn.on { border-color: var(--p); background: var(--p-soft); color: var(--p); }
 .gm-match-btn.ok { border-color: var(--ok); background: rgba(21, 128, 61, .14); color: var(--ok); }
 .gm-match-btn.bad { border-color: var(--bad); background: rgba(185, 28, 28, .14); color: var(--bad); }
@@ -501,7 +522,9 @@ body.focus-mode .gm-rec-box {
 }
 
 @media (max-width: 720px) {
-  .gm-games-grid, .gm-cat-grid, .gm-puzzle-wrap, .gm-match-grid { grid-template-columns: 1fr; }
+  .gm-games-grid, .gm-cat-grid, .gm-puzzle-wrap { grid-template-columns: 1fr; }
+  .gm-match-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .gm-match-btn { padding: 8px 10px; font-size: 13px; min-height: 44px; }
   .gm-bank { position: static; }
   .gm-bank-list { flex-direction: row; flex-wrap: wrap; }
 }
