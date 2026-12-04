@@ -15,6 +15,8 @@ import {
   BUILTIN_SPEAKING_SPINS,
   BUILTIN_SPEAKING_UPGRADE,
   BUILTIN_UPGRADE_CHALLENGES,
+  CUSTOM_PROMPT_CATEGORIES,
+  CUSTOM_PROMPT_STARTERS,
   SPEAKING_CATEGORIES,
 } from './gamesData.js';
 
@@ -67,6 +69,12 @@ export function createGamesModule({
     hubCategory: 'speed', // 'speed' | 'puzzles' | 'categories'
     hubWrPart: 'Task 1',
     showFilters: false,
+    showCustom: false,
+    customPrompt: '',
+    customCategory: '',
+    customCategoryInput: '',
+    customTags: '',
+    activeRecs: [],
     selectedPart: isSpeaking ? 'Part 1' : 'Task 1',
     selectedSubType: isSpeaking ? 'Part 1' : 'process',
     selectedTopic: 'random',
@@ -105,9 +113,6 @@ export function createGamesModule({
     spinDraft: '',
     spinShowModel: false,
     spinReport: null,
-    spinCustomOpen: false,
-    spinCustomPrompt: '',
-    spinCustomMission: '',
     spinMicStream: null,
     spinRec: null,
     spinRecOn: false,
@@ -225,7 +230,6 @@ export function createGamesModule({
     gm.spinDraft = '';
     gm.spinShowModel = false;
     gm.spinReport = null;
-    gm.spinCustomOpen = false;
     gm.spinAudioBase64 = '';
     gm.spinAudioMime = '';
     syncSampleTab(item?.samplesByBand);
@@ -289,43 +293,64 @@ export function createGamesModule({
     render();
   }
 
-  async function generateAiGame() {
+  function getEffectiveCustomCategory() {
+    return gm.customCategory === '__custom__' ? gm.customCategoryInput.trim() : gm.customCategory.trim();
+  }
+
+  function getEffectiveCustomTags() {
+    return String(gm.customTags || '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+  }
+
+  async function generateAiGame({ useCustom = false } = {}) {
+    const customPrompt = useCustom ? gm.customPrompt.trim() : '';
+    const customCategory = useCustom ? getEffectiveCustomCategory() : '';
+    const customTags = useCustom ? getEffectiveCustomTags() : [];
+    if (useCustom && !customPrompt && !customCategory && !customTags.length) {
+      gm.error = 'Masukkan prompt, kategori, atau tag terlebih dahulu sebelum generate soal.';
+      render();
+      return;
+    }
+
     gm.busy = true;
     gm.error = '';
     render();
     try {
+      const p = await api.generateWritingGame({
+        type,
+        part: gm.selectedPart,
+        subType: gm.selectedSubType,
+        topic: gm.selectedTopic,
+        gameType: gm.view,
+        targetBand: gm.targetBand,
+        customPrompt,
+        customCategory,
+        customTags,
+      });
+      if (useCustom) gm.showCustom = false;
       if (gm.view === 'speaking_spin') {
-        const p = await api.generateWritingGame({
-          type: 'speaking',
-          part: gm.selectedPart,
-          subType: gm.selectedSubType,
-          topic: gm.selectedTopic,
-          gameType: 'speaking_spin',
-          targetBand: gm.targetBand,
-        });
         initSpeakingSpin({
           ...p,
           part: p.part || gm.selectedPart,
           timeSec: Number(p.timeSec) || (gm.selectedPart === 'Part 1' ? 30 : gm.selectedPart === 'Part 2' ? 35 : 40),
         });
-      } else {
-        const p = await api.generateWritingGame({
-          type,
-          part: gm.selectedPart,
-          subType: gm.selectedSubType,
-          topic: gm.selectedTopic,
-          gameType: gm.view,
-          targetBand: gm.targetBand,
-        });
-        if (gm.view === 'collocation_match') initCollocation(p);
-        else if (gm.view === 'register_duel') initRegisterDuel(p);
-        else if (gm.view === 'overview_hunter') initOverviewHunter(p);
-        else if (gm.view === 'gap_fill') initGapPuzzle(p);
-        else if (gm.view === 'order_scramble') initOrderPuzzle(p);
-        else if (gm.view === 'upgrade_spot') initUpgradePuzzle(p);
+      } else if (gm.view === 'collocation_match') {
+        initCollocation(p);
+      } else if (gm.view === 'register_duel') {
+        initRegisterDuel(p);
+      } else if (gm.view === 'overview_hunter') {
+        initOverviewHunter(p);
+      } else if (gm.view === 'gap_fill') {
+        initGapPuzzle(p);
+      } else if (gm.view === 'order_scramble') {
+        initOrderPuzzle(p);
+      } else if (gm.view === 'upgrade_spot') {
+        initUpgradePuzzle(p);
       }
     } catch (e) {
-      gm.error = `Could not generate AI game (${e.message}). Playing built-in challenge instead.`;
+      gm.error = `Could not generate AI game (${e.message}).`;
     } finally {
       gm.busy = false;
       render();
@@ -522,6 +547,7 @@ export function createGamesModule({
         <div style="margin-top:10px">${respTabsHtml(gameTabs, { ariaLabel: 'Switch Game', prefix: 'Game' })}</div>
         <div class="row" style="margin-top:10px">
           <button type="button" class="btn-sm" data-gm-filters="1">${icon('sliders', 14)} ${gm.showFilters ? 'Hide Filters' : 'Filters'}</button>
+          <button type="button" class="btn-sm ${gm.showCustom ? 'on' : ''}" data-gm-custom="1" title="Search or generate challenges from your own prompt, category & tags">${icon('pencil', 14)} Custom Prompt</button>
           <button type="button" class="btn-sm" data-gm-builtin="1" title="Switch to another built-in challenge">${icon('rotate-ccw', 14)} Next Built-in</button>
           <button type="button" class="btn-sm p" data-gm-ai="1" title="Generate a brand-new random challenge with AI" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} AI Generate`}</button>
         </div>
@@ -544,7 +570,104 @@ export function createGamesModule({
               </div>`
             : ''
         }
+        ${gm.showCustom ? customBuilderHtml() : ''}
       </div>
+    </div>`;
+  }
+
+  function customBuilderHtml() {
+    const isCustomCat = gm.customCategory === '__custom__';
+    const startersHtml = CUSTOM_PROMPT_STARTERS.map(
+      (s, i) => `<button type="button" class="btn-sm" data-custom-starter="${i}" title="${esc(s.prompt)}">${icon('lightbulb', 13)} ${esc(s.label)}</button>`
+    ).join('');
+
+    return `<div class="gm-custom-box">
+      <div class="row-between">
+        <b style="font-size:13.5px">${icon('sparkles', 14)} Search / Generate Question from Custom Prompt</b>
+        <span class="m" style="font-size:12px">Tulis topik atau instruksi (mis. "buatkan soal tentang ekonomi")</span>
+      </div>
+      <textarea id="gmCustomPrompt" style="min-height:70px" placeholder="Contoh: buatkan soal tentang ekonomi & inflasi, atau dampak AI terhadap pekerjaan...">${esc(gm.customPrompt)}</textarea>
+      <div class="gm-custom-grid">
+        <div>
+          <label for="gmCustomCat" class="m" style="font-size:11.5px;display:block;margin-bottom:4px">Category (Preset atau Custom)</label>
+          <select id="gmCustomCat">
+            <option value="" ${!gm.customCategory ? 'selected' : ''}>Auto-detect from prompt</option>
+            ${CUSTOM_PROMPT_CATEGORIES.map((c) => `<option value="${esc(c)}" ${gm.customCategory === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            <option value="__custom__" ${isCustomCat ? 'selected' : ''}>+ Custom Category...</option>
+          </select>
+        </div>
+        <div>
+          <label for="gmCustomTags" class="m" style="font-size:11.5px;display:block;margin-bottom:4px">Tags (pisahkan dengan koma)</label>
+          <input id="gmCustomTags" type="text" placeholder="mis. ekonomi, umkm, biaya hidup" value="${esc(gm.customTags)}" />
+        </div>
+      </div>
+      ${
+        isCustomCat
+          ? `<input id="gmCustomCatText" type="text" placeholder="Ketik nama kategori custom Anda (mis. Macroeconomics / Startup)..." value="${esc(gm.customCategoryInput)}" />`
+          : ''
+      }
+      <div>
+        <div class="m" style="font-size:11.5px;margin-bottom:6px">Prompt &amp; Tag Starter Ideas (klik untuk mengisi):</div>
+        <div class="gm-tag-row" style="margin-top:0">${startersHtml}</div>
+      </div>
+      <div class="row-between">
+        <div>
+          ${
+            gm.view === 'speaking_spin'
+              ? `<button type="button" class="btn-sm" data-custom-exact="1" title="Pakai teks di atas apa adanya sebagai pertanyaan langsung">${icon('check', 13)} Use Exact Text</button>`
+              : ''
+          }
+        </div>
+        <div class="row">
+          <button type="button" class="btn-sm" data-gm-custom="1">Cancel</button>
+          <button type="button" class="btn-sm p" data-custom-generate="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} Generate Question from Prompt`}</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function metaAndRecsHtml(item) {
+    if (!item) return '';
+    const cat = item.category || item.topic || (isSpeaking ? item.part : `${item.part || ''} · ${item.subType || ''}`);
+    const tags = Array.isArray(item.tags) && item.tags.length
+      ? item.tags
+      : [item.part, item.subType].filter((x) => x && x !== cat);
+    const recs =
+      Array.isArray(item.promptRecommendations) && item.promptRecommendations.length
+        ? item.promptRecommendations
+        : CUSTOM_PROMPT_STARTERS.slice(0, 3).map((s) => ({
+            label: s.label,
+            prompt: s.prompt,
+            tag: s.tags[0] || s.category,
+            category: s.category,
+          }));
+    gm.activeRecs = recs;
+
+    const tagsHtml = tags
+      .slice(0, 5)
+      .map((t) => `<span class="gm-tag-pill">${icon('tag', 12)} #${esc(t)}</span>`)
+      .join('');
+    const recsHtml = recs
+      .slice(0, 3)
+      .map(
+        (r, idx) => `<button type="button" class="gm-rec-btn" data-rec-idx="${idx}" ${gm.busy ? 'disabled' : ''}>
+          <span class="gm-rec-title">${icon('sparkles', 13)} ${esc(r.label || 'Develop Next Angle')}</span>
+          <span class="gm-rec-prompt">${esc(r.prompt || '')}</span>
+          ${r.tag ? `<span class="gm-tag-pill" style="margin-top:2px">#${esc(r.tag)}</span>` : ''}
+        </button>`
+      )
+      .join('');
+
+    return `<div class="gm-tag-row">
+      ${cat ? `<span class="gm-tag-pill cat">${icon('layers', 12)} Category: ${esc(cat)}</span>` : ''}
+      ${tagsHtml}
+    </div>
+    <div class="gm-rec-box">
+      <div class="row-between">
+        <b style="font-size:13px">${icon('lightbulb', 14)} Recommended Prompts to Develop Further</b>
+        <span class="m" style="font-size:11.5px">Klik salah satu untuk langsung generate soal lanjutan</span>
+      </div>
+      <div class="gm-rec-grid">${recsHtml}</div>
     </div>`;
   }
 
@@ -589,6 +712,7 @@ export function createGamesModule({
         <div class="gm-match-col">${rightHtml}</div>
       </div>
       ${examplesHtml ? `<div class="rpt-sec"><h3>Unlocked Collocations &amp; Examples</h3><ul class="rpt-list">${examplesHtml}</ul></div>` : ''}
+      ${metaAndRecsHtml(s)}
     </div>`;
   }
 
@@ -639,6 +763,7 @@ export function createGamesModule({
             : ''
         }
       </div>
+      ${metaAndRecsHtml(s)}
     </div>`;
   }
 
@@ -679,6 +804,7 @@ export function createGamesModule({
         <span class="m"></span>
         <button type="button" class="p" data-ov-check="1" ${gm.ovChoice === null || gm.ovChecked ? 'disabled' : ''}>${icon('check', 15)} Check Overview</button>
       </div>
+      ${metaAndRecsHtml(p)}
     </div>
     ${gm.ovChecked ? bandSamplesCardHtml(p.samples_by_band, 'Overview Comparison by Band (6.0 – 9.0)') : ''}`;
   }
@@ -690,25 +816,9 @@ export function createGamesModule({
     return `${gameToolbarHtml('30-Second Speaking Idea Spin', { showTimer: true })}
     <div class="card">
       <div class="row-between">
-        <span class="pill">${esc(it.part)}${it.isCustom ? ' · Custom Prompt' : ''} · Target Band ${esc(gm.targetBand)}</span>
-        <div class="row">
-          <button type="button" class="btn-sm ${gm.spinCustomOpen ? 'on' : ''}" data-spin-custom-toggle="1">${icon('pencil', 14)} ${gm.spinCustomOpen ? 'Close Custom' : 'Custom Prompt'}</button>
-          ${playBtnHtml(it.prompt, 'Listen to Prompt', 0.94)}
-        </div>
+        <span class="pill">${esc(it.part)}${it.source === 'custom_ai' ? ' · Custom Topic AI' : it.isCustom ? ' · Exact Prompt' : ''} · Target Band ${esc(gm.targetBand)}</span>
+        ${playBtnHtml(it.prompt, 'Listen to Prompt', 0.94)}
       </div>
-      ${
-        gm.spinCustomOpen
-          ? `<div class="gm-filter-panel" style="grid-template-columns:1fr;margin-top:10px">
-              <label for="gmSpinCustomPrompt" style="font-size:12px;font-weight:600;color:var(--ink)">Enter Your Own IELTS Speaking Question</label>
-              <textarea id="gmSpinCustomPrompt" style="min-height:76px" placeholder="Example: Describe a book or film that changed how you think about something...">${esc(gm.spinCustomPrompt)}</textarea>
-              <input id="gmSpinCustomMission" type="text" placeholder="Optional Focus Mission (e.g., Use 1 past contrast + 1 concrete example)" value="${esc(gm.spinCustomMission)}" />
-              <div class="row" style="justify-content:flex-end">
-                <button type="button" class="btn-sm" data-spin-custom-toggle="1">Cancel</button>
-                <button type="button" class="btn-sm p" data-spin-custom-apply="1">${icon('check', 14)} Use Custom Prompt</button>
-              </div>
-            </div>`
-          : ''
-      }
       <p class="q">${esc(it.prompt)}</p>
       <div class="coach-box"><b>Bonus Mission:</b> ${esc(it.mission)}<br><b>Useful Formula:</b> <code>${esc(it.formula)}</code></div>
       <div class="row" style="margin-top:10px">
@@ -728,6 +838,7 @@ export function createGamesModule({
         </div>
         <button type="button" class="p" data-spin-review="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Evaluating...` : `Get AI Quick Feedback ${icon('arrow-right', 15)}`}</button>
       </div>
+      ${metaAndRecsHtml(it)}
     </div>
     ${hasSamples && gm.spinShowModel ? bandSamplesCardHtml(it.samplesByBand, 'Sample Answers by Band Level (6.0 – 9.0)') : ''}
     ${gm.spinReport ? renderReviewCard(gm.spinReport, `${it.part} · 30s Idea Spin Feedback`, { modeLabel: 'IELTS Speaking Quick Check' }) : ''}`;
@@ -789,6 +900,7 @@ export function createGamesModule({
         <div class="gm-bank"><div class="lbl" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--m);margin-bottom:8px">Word Bank</div><div class="gm-bank-list">${bankHtml}</div></div>
       </div>
       <div class="row-between" style="margin-top:14px"><button type="button" data-gap-reset="1">${icon('rotate-ccw', 14)} Reset Blanks</button><button type="button" class="p" data-gap-check="1">${icon('check', 15)} Check Answers</button></div>
+      ${metaAndRecsHtml(p)}
     </div>${resultHtml}`;
   }
 
@@ -819,6 +931,7 @@ export function createGamesModule({
       <div style="margin-top:12px">${cardsHtml}</div>
       ${gm.orderChecked ? `<div class="coach-box"><b>Order Score: ${correctCount}/${correctOrder.length} in the right position.</b></div>` : ''}
       <div class="row-between" style="margin-top:14px"><div class="row"><button type="button" data-ord-shuffle="1">${icon('rotate-ccw', 14)} Reshuffle</button>${gm.orderChecked ? '<button type="button" data-ord-solve="1">Show Correct Order</button>' : ''}</div><button type="button" class="p" data-ord-check="1" ${gm.orderChecked ? 'disabled' : ''}>${icon('check', 15)} Check Order</button></div>
+      ${metaAndRecsHtml(p)}
     </div>`;
   }
 
@@ -846,6 +959,7 @@ export function createGamesModule({
       <div class="pr-opt-grid" style="grid-template-columns:1fr;margin-top:12px">${optsHtml}</div>
       ${gm.upgradeChecked ? `<div class="pr-sec-fb ${gm.upgradeChoice === round.correct_index ? 'ok-box' : 'rev-box'}"><div class="row" style="gap:6px">${icon(gm.upgradeChoice === round.correct_index ? 'check' : 'x', 15)}<b>${gm.upgradeChoice === round.correct_index ? 'Correct Upgrade!' : 'Check the formula below:'}</b></div><div style="margin-top:6px"><b>Formula:</b> <code>${esc(round.formula || '')}</code></div><p class="rpt-qa-txt" style="margin-top:6px">${esc(round.explanation || '')}</p></div>` : ''}
       <div class="row-between" style="margin-top:14px"><span class="m"></span>${gm.upgradeChecked ? `<button type="button" class="p" data-upg-next="1">${gm.upgradeIdx < rounds.length - 1 ? 'Next Round' : 'Play New Challenge'} ${icon('arrow-right', 15)}</button>` : `<button type="button" class="p" data-upg-check="1" ${gm.upgradeChoice === null ? 'disabled' : ''}>${icon('check', 15)} Check Answer</button>`}</div>
+      ${metaAndRecsHtml(p)}
     </div>`;
   }
 
@@ -984,6 +1098,89 @@ export function createGamesModule({
         render();
       };
     });
+    container.querySelectorAll('[data-gm-custom]').forEach((btn) => {
+      btn.onclick = () => {
+        gm.showCustom = !gm.showCustom;
+        gm.error = '';
+        render();
+      };
+    });
+
+    const customPromptEl = container.querySelector('#gmCustomPrompt');
+    const customCatEl = container.querySelector('#gmCustomCat');
+    const customCatTextEl = container.querySelector('#gmCustomCatText');
+    const customTagsEl = container.querySelector('#gmCustomTags');
+    if (customPromptEl) customPromptEl.oninput = () => { gm.customPrompt = customPromptEl.value; };
+    if (customCatEl) {
+      customCatEl.onchange = () => {
+        gm.customCategory = customCatEl.value;
+        render();
+      };
+    }
+    if (customCatTextEl) customCatTextEl.oninput = () => { gm.customCategoryInput = customCatTextEl.value; };
+    if (customTagsEl) customTagsEl.oninput = () => { gm.customTags = customTagsEl.value; };
+    container.querySelectorAll('[data-custom-starter]').forEach((btn) => {
+      btn.onclick = () => {
+        const s = CUSTOM_PROMPT_STARTERS[Number(btn.dataset.customStarter)];
+        if (!s) return;
+        gm.customPrompt = s.prompt;
+        gm.customCategory = CUSTOM_PROMPT_CATEGORIES.includes(s.category) ? s.category : '__custom__';
+        if (gm.customCategory === '__custom__') gm.customCategoryInput = s.category;
+        gm.customTags = (s.tags || []).join(', ');
+        gm.error = '';
+        render();
+      };
+    });
+    container.querySelectorAll('[data-custom-generate]').forEach((btn) => {
+      btn.onclick = () => {
+        if (customPromptEl) gm.customPrompt = customPromptEl.value;
+        if (customCatEl) gm.customCategory = customCatEl.value;
+        if (customCatTextEl) gm.customCategoryInput = customCatTextEl.value;
+        if (customTagsEl) gm.customTags = customTagsEl.value;
+        generateAiGame({ useCustom: true });
+      };
+    });
+    container.querySelectorAll('[data-custom-exact]').forEach((btn) => {
+      btn.onclick = () => {
+        const text = (customPromptEl ? customPromptEl.value : gm.customPrompt).trim();
+        if (!text) {
+          gm.error = 'Masukkan pertanyaan Speaking terlebih dahulu.';
+          render();
+          return;
+        }
+        const cat = getEffectiveCustomCategory();
+        const tags = getEffectiveCustomTags();
+        gm.error = '';
+        gm.showCustom = false;
+        initSpeakingSpin({
+          id: `exact_spin_${Date.now()}`,
+          isCustom: true,
+          part: gm.selectedPart,
+          category: cat || gm.selectedPart,
+          tags,
+          prompt: text,
+          mission: `Target Band ${gm.targetBand}: include 1 contrast or hedging marker + 1 concrete example.`,
+          timeSec: gm.selectedPart === 'Part 1' ? 30 : gm.selectedPart === 'Part 2' ? 35 : 40,
+          formula: 'Direct answer -> Reason why -> Concrete example or nuance.',
+          samplesByBand: {},
+        });
+        render();
+      };
+    });
+    container.querySelectorAll('[data-rec-idx]').forEach((btn) => {
+      btn.onclick = () => {
+        const rec = gm.activeRecs[Number(btn.dataset.recIdx)];
+        if (!rec) return;
+        gm.customPrompt = rec.prompt || rec.label || '';
+        const recCat = rec.category || '';
+        if (recCat) {
+          gm.customCategory = CUSTOM_PROMPT_CATEGORIES.includes(recCat) ? recCat : '__custom__';
+          if (gm.customCategory === '__custom__') gm.customCategoryInput = recCat;
+        }
+        gm.customTags = rec.tag || '';
+        generateAiGame({ useCustom: true });
+      };
+    });
 
     container.querySelectorAll('[data-open-game]').forEach((btn) => {
       btn.onclick = () => openGame(btn.dataset.openGame);
@@ -1026,7 +1223,7 @@ export function createGamesModule({
     }
     if (topicEl) topicEl.onchange = () => { gm.selectedTopic = topicEl.value; };
     container.querySelectorAll('[data-gm-builtin]').forEach((btn) => { btn.onclick = () => openGame(gm.view); });
-    container.querySelectorAll('[data-gm-ai]').forEach((btn) => { btn.onclick = generateAiGame; });
+    container.querySelectorAll('[data-gm-ai]').forEach((btn) => { btn.onclick = () => generateAiGame({ useCustom: false }); });
 
     // 1. Collocation match
     container.querySelectorAll('[data-col-l]').forEach((btn) => {
@@ -1119,45 +1316,6 @@ export function createGamesModule({
     // 4. Speaking 30s Spin
     const spinDraftEl = container.querySelector('#gmSpinDraft');
     if (spinDraftEl) spinDraftEl.oninput = () => { gm.spinDraft = spinDraftEl.value; };
-    const customPromptEl = container.querySelector('#gmSpinCustomPrompt');
-    const customMissionEl = container.querySelector('#gmSpinCustomMission');
-    if (customPromptEl) customPromptEl.oninput = () => { gm.spinCustomPrompt = customPromptEl.value; };
-    if (customMissionEl) customMissionEl.oninput = () => { gm.spinCustomMission = customMissionEl.value; };
-    container.querySelectorAll('[data-spin-custom-toggle]').forEach((btn) => {
-      btn.onclick = () => {
-        if (spinDraftEl) gm.spinDraft = spinDraftEl.value;
-        gm.spinCustomOpen = !gm.spinCustomOpen;
-        gm.error = '';
-        render();
-      };
-    });
-    container.querySelectorAll('[data-spin-custom-apply]').forEach((btn) => {
-      btn.onclick = () => {
-        const text = (customPromptEl ? customPromptEl.value : gm.spinCustomPrompt).trim();
-        const missionText = (customMissionEl ? customMissionEl.value : gm.spinCustomMission).trim();
-        if (!text) {
-          gm.error = 'Please enter a speaking prompt before applying.';
-          render();
-          return;
-        }
-        gm.error = '';
-        gm.spinCustomPrompt = text;
-        gm.spinCustomMission = missionText;
-        initSpeakingSpin({
-          id: `custom_spin_${Date.now()}`,
-          isCustom: true,
-          part: gm.selectedPart,
-          prompt: text,
-          mission:
-            missionText ||
-            `Target Band ${gm.targetBand}: include 1 contrast or hedging marker + 1 specific example.`,
-          timeSec: gm.selectedPart === 'Part 1' ? 30 : gm.selectedPart === 'Part 2' ? 35 : 40,
-          formula: 'Direct answer -> Reason why -> Concrete example or nuance.',
-          samplesByBand: {},
-        });
-        render();
-      };
-    });
     container.querySelectorAll('[data-spin-rec]').forEach((btn) => { btn.onclick = toggleSpinRecording; });
     container.querySelectorAll('[data-spin-model]').forEach((btn) => {
       btn.onclick = () => {

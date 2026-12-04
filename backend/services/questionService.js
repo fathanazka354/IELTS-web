@@ -138,14 +138,43 @@ async function generateWritingGame({
   topic = 'random',
   gameType = 'gap_fill',
   targetBand = '7.5',
+  customPrompt = '',
+  customCategory = '',
+  customTags = [],
 }) {
-  const chosenTopic = !topic || topic === 'random' ? pickRandomTopic() : topic;
-  const out = await runPrompt(buildWritingGamePrompt({ type, part, subType, topic: chosenTopic, gameType, targetBand }));
+  const cleanPrompt = String(customPrompt || '').trim();
+  const cleanCat = String(customCategory || '').trim();
+  const normalizedTags = Array.isArray(customTags)
+    ? customTags.map((t) => String(t || '').trim()).filter(Boolean)
+    : String(customTags || '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+  const chosenTopic =
+    cleanCat || (cleanPrompt ? cleanPrompt.slice(0, 72) : '') || (!topic || topic === 'random' ? pickRandomTopic() : topic);
+  const out = await runPrompt(
+    buildWritingGamePrompt({
+      type,
+      part,
+      subType,
+      topic: chosenTopic,
+      gameType,
+      targetBand,
+      customPrompt: cleanPrompt,
+      customCategory: cleanCat,
+      customTags: normalizedTags,
+    })
+  );
+  const mergedTags = Array.isArray(out?.tags) && out.tags.length ? out.tags : normalizedTags;
+  const recs = Array.isArray(out?.promptRecommendations) ? out.promptRecommendations.filter((r) => r && (r.prompt || r.label)) : [];
   return {
     ...out,
     topic: out?.topic || chosenTopic,
+    category: out?.category || cleanCat || chosenTopic,
+    tags: mergedTags,
+    promptRecommendations: recs,
     targetBand: out?.targetBand || targetBand,
-    source: 'ai',
+    source: cleanPrompt || cleanCat ? 'custom_ai' : 'ai',
     provider: config.aiProvider,
     model: getActiveModel(),
   };

@@ -11,6 +11,44 @@ export const SPEAKING_CATEGORIES = [
   { id: 'idioms', part: 'Part 1', label: 'Natural Idioms & Discourse Markers', desc: 'Sound spontaneous and natural, not robotic' },
 ];
 
+export const CUSTOM_PROMPT_CATEGORIES = [
+  'Economy & Finance',
+  'Technology & AI',
+  'Work & Career',
+  'Education & Skills',
+  'Environment & Climate',
+  'Urban Life & Transport',
+  'Health & Wellbeing',
+  'Culture & Media',
+];
+
+export const CUSTOM_PROMPT_STARTERS = [
+  {
+    label: 'Economy & Cost of Living',
+    category: 'Economy & Finance',
+    tags: ['economy', 'inflation', 'consumer-habits'],
+    prompt: 'Buatkan soal tentang ekonomi, inflasi biaya hidup, dan cara anak muda mengatur keuangan',
+  },
+  {
+    label: 'AI & Future Jobs',
+    category: 'Technology & AI',
+    tags: ['ai', 'automation', 'employment'],
+    prompt: 'Buat soal tentang dampak kecerdasan buatan (AI) terhadap lapangan kerja dan skill masa depan',
+  },
+  {
+    label: 'Remote Work & Burnout',
+    category: 'Work & Career',
+    tags: ['remote-work', 'work-life-balance', 'productivity'],
+    prompt: 'Create a challenge about hybrid/remote work versus office culture and work-life balance',
+  },
+  {
+    label: 'Green Cities & Transit',
+    category: 'Urban Life & Transport',
+    tags: ['public-transit', 'sustainability', 'urbanisation'],
+    prompt: 'Buatkan soal tentang transportasi publik ramah lingkungan dan kemacetan kota besar',
+  },
+];
+
 export const BUILTIN_COLLOCATION_SETS = {
   writing: [
     {
