@@ -105,6 +105,9 @@ export function createGamesModule({
     spinDraft: '',
     spinShowModel: false,
     spinReport: null,
+    spinCustomOpen: false,
+    spinCustomPrompt: '',
+    spinCustomMission: '',
     spinMicStream: null,
     spinRec: null,
     spinRecOn: false,
@@ -170,9 +173,13 @@ export function createGamesModule({
     }, 1000);
   }
 
-  function pickBuiltin(list, subType) {
+  function pickBuiltin(list, subType, currentId = '') {
     const matching = list.filter((p) => p.subType === subType || p.part === subType);
-    const pool = matching.length ? matching : list;
+    const base = matching.length ? matching : list;
+    const diffInBase = currentId ? base.filter((p) => p.id !== currentId) : base;
+    if (diffInBase.length) return diffInBase[Math.floor(Math.random() * diffInBase.length)];
+    const diffInList = currentId ? list.filter((p) => p.id !== currentId) : list;
+    const pool = diffInList.length ? diffInList : base;
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
@@ -218,6 +225,7 @@ export function createGamesModule({
     gm.spinDraft = '';
     gm.spinShowModel = false;
     gm.spinReport = null;
+    gm.spinCustomOpen = false;
     gm.spinAudioBase64 = '';
     gm.spinAudioMime = '';
     syncSampleTab(item?.samplesByBand);
@@ -261,22 +269,22 @@ export function createGamesModule({
     gm.error = '';
 
     if (gameType === 'collocation_match') {
-      initCollocation(pickBuiltin(BUILTIN_COLLOCATION_SETS[type] || [], gm.selectedSubType));
+      initCollocation(pickBuiltin(BUILTIN_COLLOCATION_SETS[type] || [], gm.selectedSubType, gm.colSet?.id));
     } else if (gameType === 'register_duel') {
-      initRegisterDuel(pickBuiltin(BUILTIN_REGISTER_DUELS[type] || [], gm.selectedSubType));
+      initRegisterDuel(pickBuiltin(BUILTIN_REGISTER_DUELS[type] || [], gm.selectedSubType, gm.regSet?.id));
     } else if (gameType === 'overview_hunter') {
-      initOverviewHunter(pickBuiltin(BUILTIN_OVERVIEW_HUNTER, gm.selectedSubType));
+      initOverviewHunter(pickBuiltin(BUILTIN_OVERVIEW_HUNTER, gm.selectedSubType, gm.ovPuzzle?.id));
     } else if (gameType === 'speaking_spin') {
-      initSpeakingSpin(pickBuiltin(BUILTIN_SPEAKING_SPINS, gm.selectedPart));
+      initSpeakingSpin(pickBuiltin(BUILTIN_SPEAKING_SPINS, gm.selectedPart, gm.spinItem?.id));
     } else if (gameType === 'gap_fill') {
       const pool = isSpeaking ? BUILTIN_SPEAKING_GAP_PUZZLES : BUILTIN_GAP_FILL_PUZZLES;
-      initGapPuzzle(pickBuiltin(pool, gm.selectedSubType));
+      initGapPuzzle(pickBuiltin(pool, gm.selectedSubType, gm.gapPuzzle?.id));
     } else if (gameType === 'order_scramble') {
       const pool = isSpeaking ? BUILTIN_SPEAKING_ORDER_PUZZLES : BUILTIN_ORDER_PUZZLES;
-      initOrderPuzzle(pickBuiltin(pool, gm.selectedSubType));
+      initOrderPuzzle(pickBuiltin(pool, gm.selectedSubType, gm.orderPuzzle?.id));
     } else if (gameType === 'upgrade_spot') {
       const pool = isSpeaking ? BUILTIN_SPEAKING_UPGRADE : BUILTIN_UPGRADE_CHALLENGES;
-      initUpgradePuzzle(pickBuiltin(pool, gm.selectedSubType));
+      initUpgradePuzzle(pickBuiltin(pool, gm.selectedSubType, gm.upgradePuzzle?.id));
     }
     render();
   }
@@ -287,16 +295,18 @@ export function createGamesModule({
     render();
     try {
       if (gm.view === 'speaking_spin') {
-        const j = await api.generateQuestion({ type: 'speaking', part: gm.selectedPart, topic: gm.selectedTopic });
-        const q = j.question || (j.questions && j.questions[0]) || 'Tell me about your favourite hobby.';
-        initSpeakingSpin({
-          id: `ai_spin_${Date.now()}`,
+        const p = await api.generateWritingGame({
+          type: 'speaking',
           part: gm.selectedPart,
-          prompt: q,
-          mission: `Aim for Band ${gm.targetBand}: include 1 contrast marker + 1 concrete example before the timer ends.`,
-          timeSec: gm.selectedPart === 'Part 1' ? 30 : 40,
-          formula: 'Answer directly -> Explain why -> Add a concrete example or contrast.',
-          samplesByBand: {},
+          subType: gm.selectedSubType,
+          topic: gm.selectedTopic,
+          gameType: 'speaking_spin',
+          targetBand: gm.targetBand,
+        });
+        initSpeakingSpin({
+          ...p,
+          part: p.part || gm.selectedPart,
+          timeSec: Number(p.timeSec) || (gm.selectedPart === 'Part 1' ? 30 : gm.selectedPart === 'Part 2' ? 35 : 40),
         });
       } else {
         const p = await api.generateWritingGame({
@@ -512,8 +522,8 @@ export function createGamesModule({
         <div style="margin-top:10px">${respTabsHtml(gameTabs, { ariaLabel: 'Switch Game', prefix: 'Game' })}</div>
         <div class="row" style="margin-top:10px">
           <button type="button" class="btn-sm" data-gm-filters="1">${icon('sliders', 14)} ${gm.showFilters ? 'Hide Filters' : 'Filters'}</button>
-          <button type="button" class="btn-sm" data-gm-builtin="1">${icon('rotate-ccw', 14)} Next</button>
-          <button type="button" class="btn-sm p" data-gm-ai="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} AI Game`}</button>
+          <button type="button" class="btn-sm" data-gm-builtin="1" title="Switch to another built-in challenge">${icon('rotate-ccw', 14)} Next Built-in</button>
+          <button type="button" class="btn-sm p" data-gm-ai="1" title="Generate a brand-new random challenge with AI" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 14)} AI Generate`}</button>
         </div>
         ${
           gm.showFilters
@@ -676,26 +686,50 @@ export function createGamesModule({
   function speakingSpinHtml() {
     const it = gm.spinItem;
     if (!it) return '';
+    const hasSamples = Object.keys(it.samplesByBand || {}).some((k) => String(it.samplesByBand[k] || '').trim());
     return `${gameToolbarHtml('30-Second Speaking Idea Spin', { showTimer: true })}
     <div class="card">
       <div class="row-between">
-        <span class="pill">${esc(it.part)} · Target Band ${esc(gm.targetBand)}</span>
-        ${playBtnHtml(it.prompt, 'Listen to Prompt', 0.94)}
+        <span class="pill">${esc(it.part)}${it.isCustom ? ' · Custom Prompt' : ''} · Target Band ${esc(gm.targetBand)}</span>
+        <div class="row">
+          <button type="button" class="btn-sm ${gm.spinCustomOpen ? 'on' : ''}" data-spin-custom-toggle="1">${icon('pencil', 14)} ${gm.spinCustomOpen ? 'Close Custom' : 'Custom Prompt'}</button>
+          ${playBtnHtml(it.prompt, 'Listen to Prompt', 0.94)}
+        </div>
       </div>
+      ${
+        gm.spinCustomOpen
+          ? `<div class="gm-filter-panel" style="grid-template-columns:1fr;margin-top:10px">
+              <label for="gmSpinCustomPrompt" style="font-size:12px;font-weight:600;color:var(--ink)">Enter Your Own IELTS Speaking Question</label>
+              <textarea id="gmSpinCustomPrompt" style="min-height:76px" placeholder="Example: Describe a book or film that changed how you think about something...">${esc(gm.spinCustomPrompt)}</textarea>
+              <input id="gmSpinCustomMission" type="text" placeholder="Optional Focus Mission (e.g., Use 1 past contrast + 1 concrete example)" value="${esc(gm.spinCustomMission)}" />
+              <div class="row" style="justify-content:flex-end">
+                <button type="button" class="btn-sm" data-spin-custom-toggle="1">Cancel</button>
+                <button type="button" class="btn-sm p" data-spin-custom-apply="1">${icon('check', 14)} Use Custom Prompt</button>
+              </div>
+            </div>`
+          : ''
+      }
       <p class="q">${esc(it.prompt)}</p>
       <div class="coach-box"><b>Bonus Mission:</b> ${esc(it.mission)}<br><b>Useful Formula:</b> <code>${esc(it.formula)}</code></div>
       <div class="row" style="margin-top:10px">
         <button type="button" class="${gm.spinRecOn ? 'danger' : 'p'}" data-spin-rec="1">${icon(gm.spinRecOn ? 'square' : 'mic', 15)} ${gm.spinRecOn ? 'Stop Recording' : gm.spinAudioBase64 ? 'Re-record Answer' : 'Record Spoken Answer'}</button>
-        <button type="button" data-spin-model="1">${icon('book-open', 15)} ${gm.spinShowModel ? 'Hide Band Samples (6.0–9.0)' : 'Compare Band Samples (6.0–9.0)'}</button>
+        ${
+          hasSamples
+            ? `<button type="button" data-spin-model="1">${icon('book-open', 15)} ${gm.spinShowModel ? 'Hide Band Samples (6.0–9.0)' : 'Compare Band Samples (6.0–9.0)'}</button>`
+            : `<span class="m" style="font-size:12px">Submit or speak to get Band ${esc(gm.targetBand)} feedback.</span>`
+        }
       </div>
       ${gm.spinClipUrl ? `<audio controls src="${esc(gm.spinClipUrl)}"></audio>` : ''}
       <textarea id="gmSpinDraft" style="min-height:95px;margin-top:10px" placeholder="Or quickly type your 2-3 sentence spoken answer here before the timer ends...">${esc(gm.spinDraft)}</textarea>
       <div class="row-between" style="margin-top:10px">
-        <button type="button" data-gm-builtin="1">${icon('dice', 15)} Spin Another Prompt</button>
+        <div class="row">
+          <button type="button" data-gm-builtin="1" title="Load a different built-in prompt">${icon('dice', 15)} Spin Built-in</button>
+          <button type="button" data-gm-ai="1" title="Generate a brand-new random prompt with AI" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Generating...` : `${icon('sparkles', 15)} Random AI Prompt`}</button>
+        </div>
         <button type="button" class="p" data-spin-review="1" ${gm.busy ? 'disabled' : ''}>${gm.busy ? `${spinnerHtml('spinner-sm')} Evaluating...` : `Get AI Quick Feedback ${icon('arrow-right', 15)}`}</button>
       </div>
     </div>
-    ${gm.spinShowModel ? bandSamplesCardHtml(it.samplesByBand, 'Sample Answers by Band Level (6.0 – 9.0)') : ''}
+    ${hasSamples && gm.spinShowModel ? bandSamplesCardHtml(it.samplesByBand, 'Sample Answers by Band Level (6.0 – 9.0)') : ''}
     ${gm.spinReport ? renderReviewCard(gm.spinReport, `${it.part} · 30s Idea Spin Feedback`, { modeLabel: 'IELTS Speaking Quick Check' }) : ''}`;
   }
 
@@ -1085,6 +1119,45 @@ export function createGamesModule({
     // 4. Speaking 30s Spin
     const spinDraftEl = container.querySelector('#gmSpinDraft');
     if (spinDraftEl) spinDraftEl.oninput = () => { gm.spinDraft = spinDraftEl.value; };
+    const customPromptEl = container.querySelector('#gmSpinCustomPrompt');
+    const customMissionEl = container.querySelector('#gmSpinCustomMission');
+    if (customPromptEl) customPromptEl.oninput = () => { gm.spinCustomPrompt = customPromptEl.value; };
+    if (customMissionEl) customMissionEl.oninput = () => { gm.spinCustomMission = customMissionEl.value; };
+    container.querySelectorAll('[data-spin-custom-toggle]').forEach((btn) => {
+      btn.onclick = () => {
+        if (spinDraftEl) gm.spinDraft = spinDraftEl.value;
+        gm.spinCustomOpen = !gm.spinCustomOpen;
+        gm.error = '';
+        render();
+      };
+    });
+    container.querySelectorAll('[data-spin-custom-apply]').forEach((btn) => {
+      btn.onclick = () => {
+        const text = (customPromptEl ? customPromptEl.value : gm.spinCustomPrompt).trim();
+        const missionText = (customMissionEl ? customMissionEl.value : gm.spinCustomMission).trim();
+        if (!text) {
+          gm.error = 'Please enter a speaking prompt before applying.';
+          render();
+          return;
+        }
+        gm.error = '';
+        gm.spinCustomPrompt = text;
+        gm.spinCustomMission = missionText;
+        initSpeakingSpin({
+          id: `custom_spin_${Date.now()}`,
+          isCustom: true,
+          part: gm.selectedPart,
+          prompt: text,
+          mission:
+            missionText ||
+            `Target Band ${gm.targetBand}: include 1 contrast or hedging marker + 1 specific example.`,
+          timeSec: gm.selectedPart === 'Part 1' ? 30 : gm.selectedPart === 'Part 2' ? 35 : 40,
+          formula: 'Direct answer -> Reason why -> Concrete example or nuance.',
+          samplesByBand: {},
+        });
+        render();
+      };
+    });
     container.querySelectorAll('[data-spin-rec]').forEach((btn) => { btn.onclick = toggleSpinRecording; });
     container.querySelectorAll('[data-spin-model]').forEach((btn) => {
       btn.onclick = () => {

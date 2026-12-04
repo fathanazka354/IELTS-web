@@ -271,6 +271,19 @@ function buildWritingGamePrompt({
   const bandLabel = targetBand || '7.5';
   const bandGuide = `Calibrate vocabulary, grammar complexity, and lexical precision strictly to IELTS Band ${bandLabel} standard (supports Band 6.0 through 9.0).`;
 
+  if (gameType === 'speaking_spin') {
+    return `You are an IELTS Speaking examiner and coach creating a "30-Second Speaking Idea Spin" challenge in English.
+Section: Speaking ${part} | Topic: ${topic} | Target: Band ${bandLabel}
+${bandGuide}
+1. Write 1 fresh, authentic IELTS Speaking ${part} prompt ("prompt") on topic "${topic}" (if Part 2, write a concise Cue Card starting with "Describe ...").
+2. Write 1 specific "mission" constraint (e.g., use a contrast linker + concrete example, or hedging + past habit).
+3. Write 1 practical "formula" ("word X + word Y" or sentence frame).
+4. Provide "samplesByBand": {"6.0":"","7.0":"","8.0":"","9.0":""} showing realistic 2-3 sentence spoken responses for Band 6.0, 7.0, 8.0, and 9.0.
+
+Reply with ONLY valid JSON, no markdown:
+{"gameType":"speaking_spin","part":"${part}","topic":"${topic}","prompt":"","mission":"","timeSec":${part === 'Part 1' ? 30 : 40},"formula":"","samplesByBand":{"6.0":"","7.0":"","8.0":"","9.0":""}}`;
+  }
+
   if (gameType === 'collocation_match') {
     return `You are an IELTS ${type === 'speaking' ? 'Speaking' : 'Academic Writing'} coach creating a "Collocation Speed Match" game in English.
 Section: ${type} ${part} | Focus: ${categoryLabel} | Topic: ${topic} | Target: Band ${bandLabel}
