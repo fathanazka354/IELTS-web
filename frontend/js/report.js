@@ -127,9 +127,38 @@ export function renderReportBody(j, opts = {}) {
   const listHtml = (arr) =>
     arr && arr.length ? `<ul class="rpt-list">${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="m">-</p>';
 
-  const verdictHtml = j.target_band_verdict
-    ? `<div class="rpt-sec"><div class="coach-box"><b>Target Band Evaluation:</b> ${esc(j.target_band_verdict)}</div></div>`
-    : '';
+  let verdictHtml = '';
+  if (j.target_band_verdict || j.target_band_status) {
+    const status = j.target_band_status;
+    const targetLbl = j.target_band ? `Target Band ${j.target_band}` : 'Target Band';
+    const diff = Number(j.target_band_diff);
+    let badgeText = targetLbl;
+    let boxClass = 'coach-box';
+    let pillClass = 'pill';
+    let ico = 'target';
+    if (status === 'exceeded') {
+      badgeText = `${targetLbl} Exceeded (${diff > 0 ? `+${diff}` : 'Above Target'})`;
+      boxClass = 'pr-sec-fb ok-box';
+      pillClass = 'pill ok';
+      ico = 'award';
+    } else if (status === 'met') {
+      badgeText = `${targetLbl} Achieved`;
+      boxClass = 'pr-sec-fb ok-box';
+      pillClass = 'pill ok';
+      ico = 'check';
+    } else if (status === 'below') {
+      badgeText = `${targetLbl} (${Number.isFinite(diff) ? `${diff}` : 'In Progress'})`;
+      boxClass = 'pr-sec-fb rev-box';
+      pillClass = 'pill warn';
+    }
+    verdictHtml = `<div class="rpt-sec"><div class="${boxClass}">
+      <div class="row-between" style="gap:8px;margin-bottom:6px">
+        <span class="row" style="gap:6px">${icon(ico, 16)}<b>Target Band Evaluation</b></span>
+        <span class="${pillClass}">${esc(badgeText)}</span>
+      </div>
+      <div>${esc(j.target_band_verdict || '')}</div>
+    </div></div>`;
+  }
 
   const summaryHtml = j.examiner_summary
     ? `<div class="rpt-sec"><h3>Examiner Coaching Summary</h3><div class="coach-box">${esc(j.examiner_summary)}</div></div>`

@@ -22,7 +22,7 @@ function capCriterion(criteria, namePattern, maxBand) {
   }
 }
 
-function calibrateEvaluationResult(result, { type, part, response = '', items = [], hasReferenceVisual = true }) {
+function calibrateEvaluationResult(result, { type, part, response = '', items = [], hasReferenceVisual = true, targetBand = '' }) {
   if (!result || typeof result !== 'object' || !Array.isArray(result.criteria) || !result.criteria.length) {
     return result;
   }
@@ -122,6 +122,36 @@ function calibrateEvaluationResult(result, { type, part, response = '', items = 
 
   const avg = result.criteria.reduce((sum, c) => sum + Number(c.band || 0), 0) / result.criteria.length;
   result.overall = clampBand(avg);
+
+  const cleanTarget = String(targetBand || '').trim();
+  const targetNum = Number(cleanTarget);
+  if (cleanTarget && Number.isFinite(targetNum) && targetNum > 0) {
+    const diff = Number((result.overall - targetNum).toFixed(1));
+    const status = diff > 0 ? 'exceeded' : diff === 0 ? 'met' : 'below';
+    result.target_band = cleanTarget;
+    result.target_band_diff = diff;
+    result.target_band_status = status;
+
+    const rawVerdict = String(result.target_band_verdict || '').trim();
+    const contradicted =
+      (status === 'exceeded' && /belum mencapai|kurang dari target|below target|not yet met|short of/i.test(rawVerdict)) ||
+      (status === 'below' && /melampaui|melebihi target|exceeded|sudah mencapai/i.test(rawVerdict));
+
+    if (!rawVerdict || contradicted) {
+      if (status === 'exceeded') {
+        const nextGoal = result.overall < 9 ? Math.min(9, result.overall + 0.5) : 9;
+        result.target_band_verdict =
+          result.overall >= 9
+            ? `Luar biasa! Skor kamu (Band ${result.overall}) sudah melampaui target Band ${cleanTarget} sebesar +${diff} poin dan mencapai standar tertinggi Band 9.0. Pertahankan presisi kosakata, kohesi paragraf, serta keakuratan analisis ini di topik-topik lain.`
+            : `Hebat! Jawaban kamu sudah melampaui target Band ${cleanTarget} (skor aktual: Band ${result.overall}, +${diff} di atas target). Jika ingin naik lebih lanjut menuju Band ${nextGoal}, perhatikan catatan detail di bawah untuk menyempurnakan variasi struktur kompleks dan ketajaman kolokasi akademik.`;
+      } else if (status === 'met') {
+        const nextGoal = Math.min(9, result.overall + 0.5);
+        result.target_band_verdict = `Selamat! Jawaban kamu sudah tepat mencapai target Band ${cleanTarget} (Band ${result.overall}). Untuk naik ke Band ${nextGoal}, fokuskan perbaikan pada variasi struktur kalimat dan kehalusan pilihan kata di tabel koreksi.`;
+      } else {
+        result.target_band_verdict = `Skor aktual kamu saat ini berada di Band ${result.overall} (${Math.abs(diff)} poin di bawah target Band ${cleanTarget}). Perhatikan kriteria yang nilainya masih di bawah ${cleanTarget} serta rincian koreksi di bawah untuk mengejar target tersebut.`;
+      }
+    }
+  }
   return result;
 }
 
@@ -151,6 +181,7 @@ async function reviewSingle(payload) {
     part,
     response,
     hasReferenceVisual: Boolean(hasImage || visual),
+    targetBand,
   });
   const { audioBase64: _a, audioMimeType: _am, imageBase64: _i, imageMimeType: _im, ...rest } = payload;
 
@@ -195,7 +226,7 @@ async function reviewSpeakingPart({ part, topic, items, targetBand }) {
   }
 
   const rawResult = await runPrompt(promptText, { inlineParts, temperature: 0.1 });
-  const result = calibrateEvaluationResult(rawResult, { type: 'speaking', part, items });
+  const result = calibrateEvaluationResult(rawResult, { type: 'speaking', part, items, targetBand });
   const feedbackTexts = (result.items_feedback || result.transcripts || [])
     .map((t) => t.transcript)
     .filter(Boolean)
@@ -268,6 +299,10 @@ function summarizeFullSpeaking(partReports = []) {
       vocab_recommendations: r.result?.vocab_recommendations || [],
       grammar_formulas: r.result?.grammar_formulas || [],
       audit: r.result?.audit || undefined,
+      target_band: r.result?.target_band,
+      target_band_diff: r.result?.target_band_diff,
+      target_band_status: r.result?.target_band_status,
+      target_band_verdict: r.result?.target_band_verdict || '',
       next_steps: r.result?.next_steps || [],
     })),
   };
