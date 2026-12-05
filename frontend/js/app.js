@@ -5,7 +5,7 @@ import { createSpeakingModule, PART_CFG } from './speaking.js';
 import { createWritingModule } from './writing.js';
 import { createHistoryModule } from './history.js';
 import { navigateRoute, parseRoute } from './router.js';
-import { hydrateDomIcons, initFocusMode, initResponsiveMenus, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
+import { hydrateDomIcons, initFeedbackLanguage, initFocusMode, initResponsiveMenus, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
 import { initReportActions } from './report.js';
 
 let localQuestions = {};
@@ -150,6 +150,7 @@ async function handleRetestFromHistory(item) {
 
 async function init() {
   hydrateDomIcons();
+  initFeedbackLanguage();
   initFocusMode();
   initResponsiveMenus();
   initAudioPlayButtons();

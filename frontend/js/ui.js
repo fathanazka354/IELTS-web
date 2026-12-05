@@ -61,6 +61,8 @@ const LUCIDE_PATHS = {
     '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   tag:
     '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  globe:
+    '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
 };
 
 export function icon(name, size = 15, extraClass = '') {
@@ -339,4 +341,56 @@ export function cropImageByBox(dataUrl, box) {
     img.onerror = () => resolve(dataUrl);
     img.src = dataUrl;
   });
+}
+
+const FB_LANG_KEY = 'ielts_feedback_lang';
+const FB_LANG_CUSTOM_KEY = 'ielts_feedback_lang_custom';
+
+export function getFeedbackLanguage() {
+  if (typeof window === 'undefined' || !window.localStorage) return 'Indonesian';
+  try {
+    const sel = window.localStorage.getItem(FB_LANG_KEY) || 'Indonesian';
+    if (sel === '__custom__') {
+      return (window.localStorage.getItem(FB_LANG_CUSTOM_KEY) || '').trim() || 'Indonesian';
+    }
+    return sel;
+  } catch {
+    return 'Indonesian';
+  }
+}
+
+export function initFeedbackLanguage(root = document) {
+  if (typeof document === 'undefined') return;
+  const selEl = root.querySelector('#fbLangSelect');
+  const customEl = root.querySelector('#fbLangCustom');
+  if (!selEl) return;
+
+  try {
+    const saved = window.localStorage.getItem(FB_LANG_KEY) || 'Indonesian';
+    const savedCustom = window.localStorage.getItem(FB_LANG_CUSTOM_KEY) || '';
+    const hasOpt = Array.from(selEl.options).some((o) => o.value === saved);
+    selEl.value = hasOpt ? saved : 'Indonesian';
+    if (customEl) {
+      customEl.value = savedCustom;
+      customEl.hidden = selEl.value !== '__custom__';
+    }
+  } catch {}
+
+  selEl.onchange = () => {
+    try {
+      window.localStorage.setItem(FB_LANG_KEY, selEl.value);
+    } catch {}
+    if (customEl) {
+      customEl.hidden = selEl.value !== '__custom__';
+      if (!customEl.hidden) customEl.focus();
+    }
+  };
+
+  if (customEl) {
+    customEl.oninput = () => {
+      try {
+        window.localStorage.setItem(FB_LANG_CUSTOM_KEY, customEl.value);
+      } catch {}
+    };
+  }
 }

@@ -29,7 +29,13 @@ function buildTargetGuidance(targetBand) {
   return `Candidate Target Band: Band ${targetBand}. ${strictness}`;
 }
 
-function buildPracticeBrainstormPrompt({ type, part, question, topic, targetBand, brainstorm, visual, hasImage }) {
+function resolvePracticeLang(feedbackLanguage) {
+  const clean = String(feedbackLanguage || '').trim().slice(0, 48);
+  return clean || 'English';
+}
+
+function buildPracticeBrainstormPrompt({ type, part, question, topic, targetBand, brainstorm, visual, hasImage, feedbackLanguage }) {
+  const lang = resolvePracticeLang(feedbackLanguage);
   const visualBlock = !hasImage && visual ? `\nChart/Visual data:\n${JSON.stringify(visual)}` : '';
   const imageRule = hasImage
     ? '\nCRITICAL: Inspect the attached Task 1 chart/diagram image carefully and base ALL observations, trend suggestions, data groupings, and response options strictly on the attached image.'
@@ -58,7 +64,7 @@ IMPORTANT PEDAGOGICAL RULES:
 
 Reply with ONLY valid JSON, no markdown:
 {"brainstorm_feedback":"","elevated_ideas":[""],"response_options":[{"id":"opt1","label":"","angle_summary":"","why_high_band":"","key_points":[""]}],"framework":[{"key":"","title":"","what_to_do":"","avoid_mistakes":"","sentence_formulas":[""],"starter_phrases":[""]}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"key_collocations":[{"collocation":"","meaning_and_usage":"","example":""}]}
-CRITICAL LANGUAGE RULE: Write EVERY single field (all coaching feedback, explanations, rules, warnings, options, and examples) strictly in natural, clear, encouraging British/International English.`;
+CRITICAL LANGUAGE RULE: Write ALL coaching feedback, explanations, rules, warnings, and option descriptions in natural, clear ${lang}; keep English IELTS phrases ("sentence_formulas", "starter_phrases", "pattern", "example", "avoid", "collocation") in natural English.`;
 }
 
 function buildPracticeCheckPrompt({
@@ -73,7 +79,9 @@ function buildPracticeCheckPrompt({
   visual,
   hasImage,
   hasAudio,
+  feedbackLanguage,
 }) {
+  const lang = resolvePracticeLang(feedbackLanguage);
   const visualBlock = !hasImage && visual ? `\nChart/Visual data:\n${JSON.stringify(visual)}` : '';
   const imageRule = hasImage
     ? '\nCRITICAL: Base all Task 1 data accuracy checks strictly on the attached image.'
@@ -114,7 +122,7 @@ COACHING INSTRUCTIONS:
 
 Reply with ONLY valid JSON, no markdown:
 {"overall_coaching":"","estimated_overall_band":0,"ready_to_finish":false,"sections_feedback":[{"key":"","title":"","meets_target":false,"estimated_band":0,"status_label":"Meets Target","coaching_feedback":"","micro_fixes":[{"original":"","better":"","why":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"next_revision_tip":""}]}
-CRITICAL LANGUAGE RULE: Write ALL coaching feedback, explanations, rules, status labels ("Meets Target" or "Needs Revision"), and revision tips strictly in natural, clear English.`;
+CRITICAL LANGUAGE RULE: Write ALL coaching feedback, explanations ("why"), rules, and revision tips in natural, clear ${lang}; keep "status_label" ("Meets Target" or "Needs Revision") and English examples/fixes ("original", "better", "pattern", "example", "avoid") in English.`;
 }
 
 function buildPracticeFinalizePrompt({
@@ -128,7 +136,9 @@ function buildPracticeFinalizePrompt({
   visual,
   hasImage,
   hasAudio,
+  feedbackLanguage,
 }) {
+  const lang = resolvePracticeLang(feedbackLanguage);
   const effectiveTarget = targetBand || config.targetUpgradeBand;
   const visualBlock = !hasImage && visual ? `\nChart/Visual data:\n${JSON.stringify(visual)}` : '';
   const imageRule = hasImage ? '\nCRITICAL: Base Task 1 accuracy checks strictly on the attached image.' : '';
@@ -167,7 +177,7 @@ Requirements:
 
 Reply with ONLY valid JSON, no markdown:
 {"examiner_summary":"","target_band_verdict":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"assembled_answer":"","upgraded_version":"","strengths":[""],"weaknesses":[""],"corrections":[{"category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","alternatives":["","",""],"usage_note":""}],"vocab_recommendations":[{"core_word":"","replaces":"","synonyms":["","",""],"tutor_tip":"","sample_sentence":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"memorization_advice":{"should_memorize":"","what_not_to_memorize":"","what_to_remember":[""],"practice_routine":""},"reading_recommendations":[{"site_name":"","article_title":"","url":"","why_it_helps":"","key_vocab":[""]}],"next_steps":[""],"pronunciation_note":""}
-CRITICAL LANGUAGE RULE: Write ALL fields (examiner_summary, target_band_verdict, comments, explanations, memorization_advice, reading_recommendations, strengths, weaknesses, next_steps, and model rewrites) strictly in natural, clear English.`;
+CRITICAL LANGUAGE RULE: Write ALL explanations and tutor commentary (examiner_summary, target_band_verdict, comments, explanations/why/usage_note/tutor_tip/rule, memorization_advice, why_it_helps, strengths, weaknesses, next_steps, pronunciation_note) strictly in natural, clear ${lang}; keep English IELTS answers, quotes, "assembled_answer", "upgraded_version", "core_word", "synonyms", "collocations", "pattern"/"example"/"avoid", and "sample_sentence" in natural English.`;
 }
 
 module.exports = {

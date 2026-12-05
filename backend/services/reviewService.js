@@ -22,7 +22,10 @@ function capCriterion(criteria, namePattern, maxBand) {
   }
 }
 
-function calibrateEvaluationResult(result, { type, part, response = '', items = [], hasReferenceVisual = true, targetBand = '' }) {
+function calibrateEvaluationResult(
+  result,
+  { type, part, response = '', items = [], hasReferenceVisual = true, targetBand = '', feedbackLanguage = config.feedbackLanguage }
+) {
   if (!result || typeof result !== 'object' || !Array.isArray(result.criteria) || !result.criteria.length) {
     return result;
   }
@@ -138,17 +141,29 @@ function calibrateEvaluationResult(result, { type, part, response = '', items = 
       (status === 'below' && /melampaui|melebihi target|exceeded|sudah mencapai/i.test(rawVerdict));
 
     if (!rawVerdict || contradicted) {
+      const isIndo = /indonesi|melayu|malay/i.test(String(feedbackLanguage || config.feedbackLanguage));
       if (status === 'exceeded') {
         const nextGoal = result.overall < 9 ? Math.min(9, result.overall + 0.5) : 9;
-        result.target_band_verdict =
-          result.overall >= 9
-            ? `Luar biasa! Skor kamu (Band ${result.overall}) sudah melampaui target Band ${cleanTarget} sebesar +${diff} poin dan mencapai standar tertinggi Band 9.0. Pertahankan presisi kosakata, kohesi paragraf, serta keakuratan analisis ini di topik-topik lain.`
-            : `Hebat! Jawaban kamu sudah melampaui target Band ${cleanTarget} (skor aktual: Band ${result.overall}, +${diff} di atas target). Jika ingin naik lebih lanjut menuju Band ${nextGoal}, perhatikan catatan detail di bawah untuk menyempurnakan variasi struktur kompleks dan ketajaman kolokasi akademik.`;
+        if (isIndo) {
+          result.target_band_verdict =
+            result.overall >= 9
+              ? `Luar biasa! Skor kamu (Band ${result.overall}) sudah melampaui target Band ${cleanTarget} sebesar +${diff} poin dan mencapai standar tertinggi Band 9.0. Pertahankan presisi kosakata, kohesi paragraf, serta keakuratan analisis ini di topik-topik lain.`
+              : `Hebat! Jawaban kamu sudah melampaui target Band ${cleanTarget} (skor aktual: Band ${result.overall}, +${diff} di atas target). Jika ingin naik lebih lanjut menuju Band ${nextGoal}, perhatikan catatan detail di bawah untuk menyempurnakan variasi struktur kompleks dan ketajaman kolokasi akademik.`;
+        } else {
+          result.target_band_verdict =
+            result.overall >= 9
+              ? `Outstanding! Your score (Band ${result.overall}) exceeded your Target Band ${cleanTarget} by +${diff} and reached the top Band 9.0 standard. Maintain this precision across other prompts.`
+              : `Great job! Your score (Band ${result.overall}) exceeded your Target Band ${cleanTarget} by +${diff}. To push further toward Band ${nextGoal}, review the detailed notes below on syntactic variety and academic precision.`;
+        }
       } else if (status === 'met') {
         const nextGoal = Math.min(9, result.overall + 0.5);
-        result.target_band_verdict = `Selamat! Jawaban kamu sudah tepat mencapai target Band ${cleanTarget} (Band ${result.overall}). Untuk naik ke Band ${nextGoal}, fokuskan perbaikan pada variasi struktur kalimat dan kehalusan pilihan kata di tabel koreksi.`;
+        result.target_band_verdict = isIndo
+          ? `Selamat! Jawaban kamu sudah tepat mencapai target Band ${cleanTarget} (Band ${result.overall}). Untuk naik ke Band ${nextGoal}, fokuskan perbaikan pada variasi struktur kalimat dan kehalusan pilihan kata di tabel koreksi.`
+          : `Congratulations! Your response achieved Target Band ${cleanTarget} (Band ${result.overall}). To advance toward Band ${nextGoal}, refine sentence variety and lexical precision using the corrections below.`;
       } else {
-        result.target_band_verdict = `Skor aktual kamu saat ini berada di Band ${result.overall} (${Math.abs(diff)} poin di bawah target Band ${cleanTarget}). Perhatikan kriteria yang nilainya masih di bawah ${cleanTarget} serta rincian koreksi di bawah untuk mengejar target tersebut.`;
+        result.target_band_verdict = isIndo
+          ? `Skor aktual kamu saat ini berada di Band ${result.overall} (${Math.abs(diff)} poin di bawah target Band ${cleanTarget}). Perhatikan kriteria yang nilainya masih di bawah ${cleanTarget} serta rincian koreksi di bawah untuk mengejar target tersebut.`
+          : `Your actual score is currently Band ${result.overall} (${Math.abs(diff)} below Target Band ${cleanTarget}). Focus on the criteria below ${cleanTarget} and apply the corrections below to close the gap.`;
       }
     }
   }
@@ -156,7 +171,7 @@ function calibrateEvaluationResult(result, { type, part, response = '', items = 
 }
 
 async function reviewSingle(payload) {
-  const { type, part, question, response, audioBase64, audioMimeType, imageBase64, imageMimeType, visual, targetBand } = payload;
+  const { type, part, question, response, audioBase64, audioMimeType, imageBase64, imageMimeType, visual, targetBand, feedbackLanguage } = payload;
 
   if (!CRITERIA[type]) {
     throw createApiError(400, `Tipe tes tidak valid: ${type}`);
@@ -167,7 +182,7 @@ async function reviewSingle(payload) {
     throw createApiError(400, 'Rekam audio atau tulis jawaban minimal 5 kata.');
   }
 
-  const promptText = buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage, targetBand });
+  const promptText = buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage, targetBand, feedbackLanguage });
   let inlineParts;
   if (hasAudio) {
     inlineParts = [{ text: promptText }, { inlineData: { mimeType: cleanMime(audioMimeType), data: audioBase64 } }];
@@ -182,6 +197,7 @@ async function reviewSingle(payload) {
     response,
     hasReferenceVisual: Boolean(hasImage || visual),
     targetBand,
+    feedbackLanguage,
   });
   const { audioBase64: _a, audioMimeType: _am, imageBase64: _i, imageMimeType: _im, ...rest } = payload;
 
@@ -200,7 +216,7 @@ async function reviewSingle(payload) {
   return result;
 }
 
-async function reviewSpeakingPart({ part, topic, items, targetBand }) {
+async function reviewSpeakingPart({ part, topic, items, targetBand, feedbackLanguage }) {
   if (!Array.isArray(items) || items.length === 0) {
     throw createApiError(400, 'Daftar pertanyaan/jawaban kosong.');
   }
@@ -210,7 +226,7 @@ async function reviewSpeakingPart({ part, topic, items, targetBand }) {
   }
 
   const hasAnyAudio = items.some((it) => Boolean(it.audioBase64));
-  const promptText = buildSpeakingPartReviewPrompt(part, items, hasAnyAudio, targetBand);
+  const promptText = buildSpeakingPartReviewPrompt(part, items, hasAnyAudio, targetBand, feedbackLanguage);
 
   let inlineParts;
   if (hasAnyAudio) {
@@ -226,7 +242,7 @@ async function reviewSpeakingPart({ part, topic, items, targetBand }) {
   }
 
   const rawResult = await runPrompt(promptText, { inlineParts, temperature: 0.1 });
-  const result = calibrateEvaluationResult(rawResult, { type: 'speaking', part, items, targetBand });
+  const result = calibrateEvaluationResult(rawResult, { type: 'speaking', part, items, targetBand, feedbackLanguage });
   const feedbackTexts = (result.items_feedback || result.transcripts || [])
     .map((t) => t.transcript)
     .filter(Boolean)

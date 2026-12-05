@@ -44,7 +44,7 @@ function validatePracticeType(type) {
 }
 
 async function analyzeBrainstorm(payload) {
-  const { type, part, question, topic, targetBand, brainstorm, visual, imageBase64, imageMimeType } = payload;
+  const { type, part, question, topic, targetBand, brainstorm, visual, imageBase64, imageMimeType, feedbackLanguage } = payload;
   validatePracticeType(type);
   if (!question || !String(question).trim()) {
     throw createApiError(400, 'Soal latihan belum tersedia.');
@@ -60,6 +60,7 @@ async function analyzeBrainstorm(payload) {
     brainstorm,
     visual,
     hasImage,
+    feedbackLanguage,
   });
   const { inlineParts } = buildPracticeInlineParts(promptText, { imageBase64, imageMimeType });
   return runPrompt(promptText, { inlineParts });
@@ -78,6 +79,7 @@ async function checkPracticeSections(payload) {
     visual,
     imageBase64,
     imageMimeType,
+    feedbackLanguage,
   } = payload;
   validatePracticeType(type);
 
@@ -100,6 +102,7 @@ async function checkPracticeSections(payload) {
     visual,
     hasImage,
     hasAudio,
+    feedbackLanguage,
   });
 
   const { inlineParts } = buildPracticeInlineParts(promptText, { imageBase64, imageMimeType, sections });
@@ -120,6 +123,7 @@ async function finalizePractice(payload) {
     groundingSources,
     imageBase64,
     imageMimeType,
+    feedbackLanguage,
   } = payload;
   validatePracticeType(type);
 
@@ -141,6 +145,7 @@ async function finalizePractice(payload) {
     visual,
     hasImage,
     hasAudio,
+    feedbackLanguage,
   });
 
   const { inlineParts } = buildPracticeInlineParts(promptText, { imageBase64, imageMimeType, sections });

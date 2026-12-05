@@ -91,6 +91,10 @@ main { max-width: 960px; margin: 0 auto; padding: 20px 16px 52px; min-width: 0; 
 }
 .brand-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; color: var(--t); }
 .brand-sub { font-size: 13px; color: var(--m); margin-top: 2px; }
+.topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: 100%; }
+.lang-picker { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; color: var(--m); }
+.lang-picker select { height: 38px; font-size: 13px; font-weight: 500; box-shadow: var(--shadow); }
+.lang-picker input[type="text"] { height: 38px; width: 175px; font-size: 13px; }
 .resp-tabs { position: relative; max-width: 100%; }
 button.mob-menu-trigger { display: none; }
 .nav-tabs {

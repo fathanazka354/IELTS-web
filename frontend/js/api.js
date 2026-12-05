@@ -1,3 +1,5 @@
+import { getFeedbackLanguage } from './ui.js';
+
 async function requestJson(url, options = {}) {
   const res = await fetch(url, options);
   const data = await res.json();
@@ -23,12 +25,12 @@ export const api = {
   generateQuestionFromImage: (payload) => postJson('/api/questions/from-image', payload),
   generateWritingGame: (payload) => postJson('/api/writing/game', payload),
   generateSpeakingSession: (payload) => postJson('/api/speaking/session', payload),
-  reviewSingle: (payload) => postJson('/api/review', payload),
-  reviewSpeakingPart: (payload) => postJson('/api/review/part', payload),
+  reviewSingle: (payload) => postJson('/api/review', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
+  reviewSpeakingPart: (payload) => postJson('/api/review/part', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
   reviewOverall: (partReports) => postJson('/api/review/overall', { partReports }),
-  practiceBrainstorm: (payload) => postJson('/api/practice/brainstorm', payload),
-  practiceCheck: (payload) => postJson('/api/practice/check', payload),
-  practiceFinalize: (payload) => postJson('/api/practice/finalize', payload),
+  practiceBrainstorm: (payload) => postJson('/api/practice/brainstorm', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
+  practiceCheck: (payload) => postJson('/api/practice/check', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
+  practiceFinalize: (payload) => postJson('/api/practice/finalize', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
   getHistory: () => requestJson('/api/history'),
   deleteHistory: (id) => requestJson(`/api/history?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
