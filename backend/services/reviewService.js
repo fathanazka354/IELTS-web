@@ -2,7 +2,7 @@ const { config, getActiveModel } = require('../config/env');
 const { CRITERIA, roundIeltsBand } = require('../constants/ielts');
 const { prependHistory } = require('../storage/jsonStore');
 const { createApiError, runPrompt } = require('./aiClient');
-const { buildReviewPrompt, buildSpeakingPartReviewPrompt } = require('./prompts');
+const { buildReviewPrompt, buildSpeakingPartReviewPrompt, buildReportTranslationPrompt, resolveFeedbackLanguage } = require('./prompts');
 
 function cleanMime(mimeType, fallback = 'audio/webm') {
   return (mimeType || fallback).split(';')[0].trim().toLowerCase();
@@ -339,9 +339,159 @@ function summarizeFullSpeaking(partReports = []) {
   return overallReport;
 }
 
+function extractTranslatableSlice(r) {
+  if (!r || typeof r !== 'object') return {};
+  const slice = {};
+  if (r.target_band_verdict) slice.target_band_verdict = r.target_band_verdict;
+  if (r.examiner_summary) slice.examiner_summary = r.examiner_summary;
+  if (r.pronunciation_note) slice.pronunciation_note = r.pronunciation_note;
+  if (Array.isArray(r.strengths) && r.strengths.length) slice.strengths = r.strengths;
+  if (Array.isArray(r.weaknesses) && r.weaknesses.length) slice.weaknesses = r.weaknesses;
+  if (Array.isArray(r.next_steps) && r.next_steps.length) slice.next_steps = r.next_steps;
+  if (Array.isArray(r.criteria) && r.criteria.length) {
+    slice.criteria_comments = r.criteria.map((c) => c.comment || '');
+  }
+  if (Array.isArray(r.paragraph_feedback) && r.paragraph_feedback.length) {
+    slice.paragraph_feedback = r.paragraph_feedback.map((p) => ({
+      assessment: p.assessment || '',
+      suggestion: p.suggestion || '',
+    }));
+  }
+  if (Array.isArray(r.corrections) && r.corrections.length) {
+    slice.corrections_why = r.corrections.map((c) => c.why || '');
+  }
+  if (Array.isArray(r.collocation_tips) && r.collocation_tips.length) {
+    slice.collocation_usage = r.collocation_tips.map((c) => c.usage_note || '');
+  }
+  if (Array.isArray(r.vocab_recommendations) && r.vocab_recommendations.length) {
+    slice.vocab_tips = r.vocab_recommendations.map((v) => v.tutor_tip || '');
+  }
+  if (Array.isArray(r.grammar_formulas) && r.grammar_formulas.length) {
+    slice.grammar_rules = r.grammar_formulas.map((f) => f.rule || '');
+  }
+  if (Array.isArray(r.items_feedback) && r.items_feedback.length) {
+    slice.items_feedback = r.items_feedback.map((it) => ({
+      what_to_improve: it.what_to_improve || '',
+      pronunciation_tips: (it.pronunciation_focus || []).map((pf) => pf.tip || ''),
+    }));
+  }
+  if (Array.isArray(r.pronunciation_drill) && r.pronunciation_drill.length) {
+    slice.pronunciation_drill_tips = r.pronunciation_drill.map((d) => d.tip || '');
+  }
+  if (r.memorization_advice && typeof r.memorization_advice === 'object') {
+    slice.memorization_advice = {
+      should_memorize: r.memorization_advice.should_memorize || '',
+      what_not_to_memorize: r.memorization_advice.what_not_to_memorize || '',
+      what_to_remember: Array.isArray(r.memorization_advice.what_to_remember) ? r.memorization_advice.what_to_remember : [],
+      practice_routine: r.memorization_advice.practice_routine || '',
+    };
+  }
+  if (Array.isArray(r.reading_recommendations) && r.reading_recommendations.length) {
+    slice.reading_why = r.reading_recommendations.map((rec) => rec.why_it_helps || '');
+  }
+  if (Array.isArray(r.partBreakdown) && r.partBreakdown.length) {
+    slice.partBreakdown = r.partBreakdown.map((pb) => extractTranslatableSlice(pb));
+  }
+  return slice;
+}
+
+function mergeTranslatedSlice(orig, tr) {
+  if (!orig || typeof orig !== 'object') return orig;
+  const out = JSON.parse(JSON.stringify(orig));
+  if (!tr || typeof tr !== 'object') return out;
+
+  if (typeof tr.target_band_verdict === 'string') out.target_band_verdict = tr.target_band_verdict;
+  if (typeof tr.examiner_summary === 'string') out.examiner_summary = tr.examiner_summary;
+  if (typeof tr.pronunciation_note === 'string') out.pronunciation_note = tr.pronunciation_note;
+  if (Array.isArray(tr.strengths)) out.strengths = tr.strengths;
+  if (Array.isArray(tr.weaknesses)) out.weaknesses = tr.weaknesses;
+  if (Array.isArray(tr.next_steps)) out.next_steps = tr.next_steps;
+
+  if (Array.isArray(tr.criteria_comments) && Array.isArray(out.criteria)) {
+    out.criteria.forEach((c, i) => {
+      if (typeof tr.criteria_comments[i] === 'string') c.comment = tr.criteria_comments[i];
+    });
+  }
+  if (Array.isArray(tr.paragraph_feedback) && Array.isArray(out.paragraph_feedback)) {
+    out.paragraph_feedback.forEach((p, i) => {
+      const tp = tr.paragraph_feedback[i];
+      if (!tp) return;
+      if (typeof tp.assessment === 'string') p.assessment = tp.assessment;
+      if (typeof tp.suggestion === 'string') p.suggestion = tp.suggestion;
+    });
+  }
+  if (Array.isArray(tr.corrections_why) && Array.isArray(out.corrections)) {
+    out.corrections.forEach((c, i) => {
+      if (typeof tr.corrections_why[i] === 'string') c.why = tr.corrections_why[i];
+    });
+  }
+  if (Array.isArray(tr.collocation_usage) && Array.isArray(out.collocation_tips)) {
+    out.collocation_tips.forEach((c, i) => {
+      if (typeof tr.collocation_usage[i] === 'string') c.usage_note = tr.collocation_usage[i];
+    });
+  }
+  if (Array.isArray(tr.vocab_tips) && Array.isArray(out.vocab_recommendations)) {
+    out.vocab_recommendations.forEach((v, i) => {
+      if (typeof tr.vocab_tips[i] === 'string') v.tutor_tip = tr.vocab_tips[i];
+    });
+  }
+  if (Array.isArray(tr.grammar_rules) && Array.isArray(out.grammar_formulas)) {
+    out.grammar_formulas.forEach((f, i) => {
+      if (typeof tr.grammar_rules[i] === 'string') f.rule = tr.grammar_rules[i];
+    });
+  }
+  if (Array.isArray(tr.items_feedback) && Array.isArray(out.items_feedback)) {
+    out.items_feedback.forEach((it, i) => {
+      const ti = tr.items_feedback[i];
+      if (!ti) return;
+      if (typeof ti.what_to_improve === 'string') it.what_to_improve = ti.what_to_improve;
+      if (Array.isArray(ti.pronunciation_tips) && Array.isArray(it.pronunciation_focus)) {
+        it.pronunciation_focus.forEach((pf, j) => {
+          if (typeof ti.pronunciation_tips[j] === 'string') pf.tip = ti.pronunciation_tips[j];
+        });
+      }
+    });
+  }
+  if (Array.isArray(tr.pronunciation_drill_tips) && Array.isArray(out.pronunciation_drill)) {
+    out.pronunciation_drill.forEach((d, i) => {
+      if (typeof tr.pronunciation_drill_tips[i] === 'string') d.tip = tr.pronunciation_drill_tips[i];
+    });
+  }
+  if (tr.memorization_advice && out.memorization_advice) {
+    const tm = tr.memorization_advice;
+    if (typeof tm.should_memorize === 'string') out.memorization_advice.should_memorize = tm.should_memorize;
+    if (typeof tm.what_not_to_memorize === 'string') out.memorization_advice.what_not_to_memorize = tm.what_not_to_memorize;
+    if (Array.isArray(tm.what_to_remember)) out.memorization_advice.what_to_remember = tm.what_to_remember;
+    if (typeof tm.practice_routine === 'string') out.memorization_advice.practice_routine = tm.practice_routine;
+  }
+  if (Array.isArray(tr.reading_why) && Array.isArray(out.reading_recommendations)) {
+    out.reading_recommendations.forEach((rec, i) => {
+      if (typeof tr.reading_why[i] === 'string') rec.why_it_helps = tr.reading_why[i];
+    });
+  }
+  if (Array.isArray(tr.partBreakdown) && Array.isArray(out.partBreakdown)) {
+    out.partBreakdown = out.partBreakdown.map((pb, i) => mergeTranslatedSlice(pb, tr.partBreakdown[i]));
+  }
+  return out;
+}
+
+async function translateReviewReport({ report, feedbackLanguage }) {
+  if (!report || typeof report !== 'object') {
+    throw createApiError(400, 'Data laporan tidak valid.');
+  }
+  const lang = resolveFeedbackLanguage(feedbackLanguage);
+  const slice = extractTranslatableSlice(report);
+  if (!Object.keys(slice).length) return report;
+  const translated = await runPrompt(buildReportTranslationPrompt(slice, lang), { temperature: 0.1 });
+  return mergeTranslatedSlice(report, translated);
+}
+
 module.exports = {
   reviewSingle,
   reviewSpeakingPart,
   summarizeFullSpeaking,
   calibrateEvaluationResult,
+  translateReviewReport,
+  extractTranslatableSlice,
+  mergeTranslatedSlice,
 };

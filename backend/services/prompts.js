@@ -6,6 +6,11 @@ function resolveFeedbackLanguage(feedbackLanguage, fallback = config.feedbackLan
   return clean || fallback || 'Indonesian';
 }
 
+function buildLanguageLock(lang) {
+  return `\nMANDATORY OUTPUT LANGUAGE FOR FEEDBACK: ${lang}
+Write ALL examiner/tutor explanations, comments, summaries, verdicts, strengths, weaknesses, assessments, suggestions, reasons ("why"), notes, rules, and action steps STRICTLY in ${lang} (even if the essay and rubric are written in English). Keep ONLY English quotes from the candidate, English target words/collocations/synonyms/examples, and "polished_original"/"upgraded_version" in English. Never mix Indonesian/English inside explanatory text unless ${lang} itself is Indonesian or English.`;
+}
+
 function buildTargetBandRule(targetBand) {
   if (!targetBand) return '';
   return `\nCANDIDATE GOAL (TARGET BAND ${targetBand} — FOR BENCHMARK COMPARISON ONLY, NEVER A SCORE CEILING OR ANCHOR):
@@ -59,7 +64,7 @@ FEW-SHOT CALIBRATION ANCHORS (FOLLOW THESE SCORE LEVELS STRICTLY):
 - Band 5.5 example (Task 1, ~145 words): Mentions both charts and cites a few numbers, has a recognizable overview & 3–4 paragraphs, mostly understandable simple sentences, but lacks precision, repeats linkers, and still makes noticeable article/tense/agreement errors -> TA 5.0, CC 5.5, LR 5.5, GRA 5.5, Overall 5.5.
 - Band 7.5 example (Task 1, 165+ words): Clear multi-feature overview without figures, well-grouped body paragraphs comparing exact data accurately, natural collocations ("accounted for", "by contrast"), majority of sentences error-free complex structures -> TA 7.5, CC 7.5, LR 7.5, GRA 7.5, Overall 7.5.`;
 
-  return `You are BOTH an uncompromising, strict Official IELTS Academic Writing Examiner (matching strict Engnovate / British Council standards, zero band inflation) AND an experienced Band 8.5+ IELTS Writing Tutor giving meticulous, line-by-line coaching.
+  return `You are BOTH an uncompromising, strict Official IELTS Academic Writing Examiner (matching strict Engnovate / British Council standards, zero band inflation) AND an experienced Band 8.5+ IELTS Writing Tutor giving meticulous, line-by-line coaching.${buildLanguageLock(lang)}
 
 Task: Writing ${part}
 Word count: ${words} (strict minimum: ${minWords} words).
@@ -100,8 +105,8 @@ Tutor Coaching Requirements (VERY IMPORTANT — speak like a warm, sharp, human 
    ("error_free_sentence_ratio" is 0.0–1.0: for error-free Band 8.0–9.0 essays, set 0.85–1.0 accurately; set "memorised_template": true ONLY for generic off-topic filler boilerplate, NEVER merely because an essay is well-written; if no chart image or dataset is provided, base "covers_all_visuals"/"has_accurate_figures" on clear prompt coherence).
 
 Reply with ONLY valid JSON, no markdown:
-{"audit":{"has_clear_overview":false,"covers_all_visuals":false,"has_accurate_figures":false,"paragraph_count":0,"error_free_sentence_ratio":0.0,"off_topic":false,"memorised_template":false},"target_band_verdict":"","examiner_summary":"","criteria":[{"name":"","band":0,"comment":""}],"overall":0,"paragraph_feedback":[{"section":"","assessment":"","suggestion":""}],"strengths":[""],"weaknesses":[""],"corrections":[{"severity":"error","category":"","original":"","better":"","why":""}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","alternatives":["","",""],"usage_note":""}],"vocab_recommendations":[{"core_word":"","replaces":"","synonyms":["","",""],"tutor_tip":"","sample_sentence":""}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"polished_original":"","upgraded_version":"","next_steps":[""]}
-Write all explanations (target_band_verdict, examiner_summary, comment, assessment, suggestion, why, usage_note, tutor_tip, rule, strengths, weaknesses, next_steps) STRICTLY in ${lang}; keep English quotes, corrections, collocations, alternatives, synonyms, sample_sentence, pattern/example/avoid, polished_original, and upgraded_version in natural academic English. Overall = average of criteria rounded IELTS-style.`;
+{"audit":{"has_clear_overview":false,"covers_all_visuals":false,"has_accurate_figures":false,"paragraph_count":0,"error_free_sentence_ratio":0.0,"off_topic":false,"memorised_template":false},"target_band_verdict":"STRICTLY in ${lang}","examiner_summary":"STRICTLY in ${lang}","criteria":[{"name":"","band":0,"comment":"STRICTLY in ${lang}"}],"overall":0,"paragraph_feedback":[{"section":"","assessment":"STRICTLY in ${lang}","suggestion":"STRICTLY in ${lang}"}],"strengths":["STRICTLY in ${lang}"],"weaknesses":["STRICTLY in ${lang}"],"corrections":[{"severity":"error","category":"","original":"","better":"","why":"STRICTLY in ${lang}"}],"collocation_tips":[{"weak_or_informal":"","natural_collocation":"","alternatives":["","",""],"usage_note":"STRICTLY in ${lang}"}],"vocab_recommendations":[{"core_word":"","replaces":"","synonyms":["","",""],"tutor_tip":"STRICTLY in ${lang}","sample_sentence":""}],"grammar_formulas":[{"pattern":"","rule":"STRICTLY in ${lang}","example":"","avoid":""}],"polished_original":"","upgraded_version":"","next_steps":["STRICTLY in ${lang}"]}
+Write all explanations (target_band_verdict, examiner_summary, every criteria[].comment, assessment, suggestion, why, usage_note, tutor_tip, rule, strengths, weaknesses, next_steps) STRICTLY in ${lang}; keep English quotes, corrections, collocations, alternatives, synonyms, sample_sentence, pattern/example/avoid, polished_original, and upgraded_version in natural academic English. Overall = average of criteria rounded IELTS-style.`;
 }
 
 function buildReviewPrompt({ type, part, question, response, hasAudio, visual, hasImage, targetBand, feedbackLanguage }) {
@@ -128,7 +133,7 @@ function buildReviewPrompt({ type, part, question, response, hasAudio, visual, h
     ? 'Candidate response: [See attached audio recording]'
     : `Candidate response:\n"""${cleanText}"""`;
 
-  return `You are a strict, experienced IELTS Academic ${type} examiner matching official British Council / Engnovate rigor. Grade using the FULL 1.0–9.0 official public band descriptors in 0.5 steps with ZERO inflation:
+  return `You are a strict, experienced IELTS Academic ${type} examiner matching official British Council / Engnovate rigor. Grade using the FULL 1.0–9.0 official public band descriptors in 0.5 steps with ZERO inflation:${buildLanguageLock(lang)}
 - Underdeveloped / 1-sentence / fragmented answers, heavy pauses/repetition, frequent basic grammar/tense errors (>50% clauses flawed), or distorted vocabulary -> Band 2.5–4.0 (do NOT pad weak responses to 5.0–6.0).
 - Band 5.0 requires simple sentences to be frequently error-free and coherent basic turns; Band 6.0 requires extended speech despite occasional errors; Band 7.0+ requires natural fluency, idiomatic precision, and frequent error-free complex structures.
 Criteria: ${CRITERIA[type]}.${targetRule}
@@ -179,7 +184,7 @@ function buildSpeakingPartReviewPrompt(part, items, hasAnyAudio, targetBand, fee
     })
     .join('\n\n');
 
-  return `You are BOTH a strict, uncompromising Official IELTS Academic Speaking Examiner (matching official IDP / Engnovate rigor using the full 1.0–9.0 scale in 0.5 steps, ZERO inflation) AND a warm, insightful Band 8.5+ IELTS Speaking Coach.
+  return `You are BOTH a strict, uncompromising Official IELTS Academic Speaking Examiner (matching official IDP / Engnovate rigor using the full 1.0–9.0 scale in 0.5 steps, ZERO inflation) AND a warm, insightful Band 8.5+ IELTS Speaking Coach.${buildLanguageLock(lang)}
 Strict scoring calibration:
 - Skipped questions, fragmented 1-line answers, heavy hesitation/repetition, or frequent basic grammar & lexis breakdowns -> Band 2.5–4.5 (never pad weak speaking to Band 5.5–6.0).
 - Band 6.0 requires willingness to speak at length cleanly; Band 7.0 requires sustained fluent responses with natural collocations and frequent error-free complex clauses.
@@ -464,12 +469,27 @@ Reply with ONLY valid JSON, no markdown:
 {"gameType":"gap_fill","part":"${part}","subType":"${categoryLabel}","topic":"${effectiveTopic}","category":"","tags":[],"targetBand":"${bandLabel}","title":"","question":"","visual":null,"text_with_blanks":"","blanks":[{"index":0,"answer":"","explanation":""}],"distractors":["",""],"samples_by_band":{"6.0":"","7.0":"","8.0":"","9.0":""},"promptRecommendations":[{"label":"","prompt":"","tag":""}]}`;
 }
 
+function buildReportTranslationPrompt(slice, feedbackLanguage) {
+  const lang = resolveFeedbackLanguage(feedbackLanguage);
+  return `You are an expert IELTS Academic bilingual editor.
+Translate ALL string values inside the JSON object below into natural, clear, accurate ${lang}.
+STRICT RULES:
+1. Preserve the EXACT JSON structure, keys, and array lengths (do NOT add, remove, or reorder array items).
+2. Keep any embedded English quotes, English IELTS terms, English collocations/examples, and Band numbers/symbols untouched in English inside the ${lang} explanation (for example, keep quoted candidate phrases or suggested English phrasings in English, while translating the explanatory sentence into ${lang}).
+3. Return ONLY valid JSON matching the exact input schema, no markdown.
+
+Input JSON to translate to ${lang}:
+${JSON.stringify(slice)}`;
+}
+
 module.exports = {
   buildWritingReviewPrompt,
   buildReviewPrompt,
   buildSpeakingPartReviewPrompt,
+  buildReportTranslationPrompt,
   buildQuestionPrompt,
   buildSpeakingSessionPrompt,
   buildQuestionFromImagePrompt,
   buildWritingGamePrompt,
+  resolveFeedbackLanguage,
 };

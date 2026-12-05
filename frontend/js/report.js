@@ -1,7 +1,48 @@
 import { esc, formatReportDate } from './utils.js';
+import { api } from './api.js';
 import { playBtnHtml } from './audio.js';
 import { renderTask1Visual } from './charts.js';
-import { icon } from './ui.js';
+import { FEEDBACK_LANGUAGE_OPTIONS, getFeedbackLanguageState, icon, setFeedbackLanguage, spinnerHtml } from './ui.js';
+
+let nextReportSeq = 1;
+const reportRegistry = new Map();
+
+function registerReportEntry({ baseData, title, opts, isOverall }) {
+  const id = `rpt_${nextReportSeq++}`;
+  if (reportRegistry.size >= 30) {
+    const oldestKey = reportRegistry.keys().next().value;
+    if (oldestKey) reportRegistry.delete(oldestKey);
+  }
+  reportRegistry.set(id, {
+    baseData,
+    title,
+    opts,
+    isOverall,
+    translations: new Map(),
+  });
+  return id;
+}
+
+function reportLangBarHtml(activeLangState = null) {
+  const state = activeLangState || getFeedbackLanguageState();
+  const isCustom = state.selected === '__custom__';
+  const optsHtml = FEEDBACK_LANGUAGE_OPTIONS.map(
+    (o) => `<option value="${esc(o.value)}" ${state.selected === o.value ? 'selected' : ''}>${esc(o.label)}</option>`
+  ).join('');
+  return `<div class="rpt-lang-bar no-print">
+    <div class="rpt-lang-controls">
+      ${icon('globe', 15)}
+      <span class="m" style="font-size:12.5px;font-weight:600">Review Language:</span>
+      <select data-rpt-lang-sel="1" aria-label="Review Language">
+        ${optsHtml}
+        <option value="__custom__" ${isCustom ? 'selected' : ''}>Other / Custom Language...</option>
+      </select>
+      <input type="text" data-rpt-lang-custom="1" placeholder="e.g. Sundanese, Thai..." value="${esc(state.custom || '')}" ${isCustom ? '' : 'hidden'} />
+      <button type="button" class="btn-sm p" data-rpt-lang-apply="1" ${isCustom ? '' : 'hidden'}>Apply</button>
+    </div>
+    <span class="m" data-rpt-lang-status="1" style="font-size:12px">Ganti bahasa untuk menerjemahkan ulasan ini secara langsung.</span>
+  </div>`;
+}
 
 function renderHighlightedText(text, corrections = []) {
   const raw = String(text || '');
@@ -339,10 +380,9 @@ export function renderReportBody(j, opts = {}) {
   );
 }
 
-export function renderReviewCard(j, title, opts = {}) {
+function buildReviewCardInner(j, title, opts = {}, langState = null) {
   const heading = opts.modeLabel || 'IELTS Mock Test Assessment Report';
-  return `<article class="rpt">
-    <header class="rpt-head">
+  return `<header class="rpt-head">
       <div>
         <div class="rpt-kicker">${esc(heading)}</div>
         <h2 class="rpt-title">${esc(title || 'Assessment Summary')}</h2>
@@ -350,34 +390,19 @@ export function renderReviewCard(j, title, opts = {}) {
       </div>
       <div class="rpt-score"><div class="lbl">Overall Band</div><div class="val">${esc(j.overall)}</div></div>
     </header>
+    ${reportLangBarHtml(langState)}
     ${renderReportBody(j, opts)}
-    <footer class="rpt-foot">Mock test evaluation report for practice purposes. Official IELTS scores are awarded solely by certified IELTS examiners.</footer>
+    <footer class="rpt-foot">Mock test evaluation report for practice purposes. Official IELTS scores are awarded solely by certified IELTS examiners.</footer>`;
+}
+
+export function renderReviewCard(j, title, opts = {}) {
+  const rptId = registerReportEntry({ baseData: j, title, opts, isOverall: false });
+  return `<article class="rpt" data-rpt-id="${esc(rptId)}">
+    ${buildReviewCardInner(j, title, opts)}
   </article>`;
 }
 
-let reportActionsBound = false;
-export function initReportActions() {
-  if (reportActionsBound || typeof document === 'undefined') return;
-  reportActionsBound = true;
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-rpt-polish-btn]');
-    if (!btn) return;
-    const box = btn.closest('[data-rpt-resp-box]');
-    if (!box) return;
-    const orig = box.querySelector('[data-rpt-orig]');
-    const polished = box.querySelector('[data-rpt-polished]');
-    if (!orig || !polished) return;
-    const showingPolished = !polished.hidden;
-    polished.hidden = showingPolished;
-    orig.hidden = !showingPolished;
-    btn.classList.toggle('on', !showingPolished);
-    btn.innerHTML = showingPolished
-      ? `${icon('sparkles', 13)} Show Polished Writing`
-      : `${icon('arrow-left', 13)} Show Highlighted Original`;
-  });
-}
-
-export function renderOverallReport(o, opts = {}) {
+function buildOverallReportInner(o, opts = {}, langState = null) {
   const criteriaRows = (o.criteria || [])
     .map((c) => `<tr><td><b>${esc(c.name)}</b></td><td class="num">${esc(c.band)}</td><td>${esc(c.comment)}</td></tr>`)
     .join('');
@@ -391,8 +416,7 @@ export function renderOverallReport(o, opts = {}) {
     )
     .join('');
 
-  return `<article class="rpt">
-    <header class="rpt-head">
+  return `<header class="rpt-head">
       <div>
         <div class="rpt-kicker">IELTS Speaking Mock Test</div>
         <h2 class="rpt-title">Full Assessment Report (Part 1–3)</h2>
@@ -400,11 +424,124 @@ export function renderOverallReport(o, opts = {}) {
       </div>
       <div class="rpt-score"><div class="lbl">Overall Band</div><div class="val">${esc(o.overall)}</div></div>
     </header>
+    ${reportLangBarHtml(langState)}
     <div class="rpt-sec">
       <h3>Overall Band Breakdown</h3>
       <table class="rpt-tbl"><thead><tr><th>Criterion</th><th style="width:72px;text-align:center">Band</th><th>Cross-Part Summary</th></tr></thead><tbody>${criteriaRows}</tbody></table>
     </div>
     ${partsHtml}
-    <footer class="rpt-foot">Mock test evaluation report for practice purposes. Official IELTS scores are awarded solely by certified IELTS examiners.</footer>
+    <footer class="rpt-foot">Mock test evaluation report for practice purposes. Official IELTS scores are awarded solely by certified IELTS examiners.</footer>`;
+}
+
+let reportActionsBound = false;
+async function translateAndRenderArticle(article, targetLang, langState) {
+  const rptId = article?.dataset?.rptId;
+  const entry = rptId ? reportRegistry.get(rptId) : null;
+  if (!entry || !targetLang) return;
+
+  const selEl = article.querySelector('[data-rpt-lang-sel]');
+  const applyBtn = article.querySelector('[data-rpt-lang-apply]');
+  const statusEl = article.querySelector('[data-rpt-lang-status]');
+  if (selEl) selEl.disabled = true;
+  if (applyBtn) applyBtn.disabled = true;
+  if (statusEl) {
+    statusEl.innerHTML = `<span class="loading-inline">${spinnerHtml('spinner-sm')}<span>Menerjemahkan ulasan ke <b>${esc(targetLang)}</b>...</span></span>`;
+  }
+
+  try {
+    const cacheKey = targetLang.toLowerCase();
+    let translated = entry.translations.get(cacheKey);
+    if (!translated) {
+      translated = await api.translateReview({ report: entry.baseData, feedbackLanguage: targetLang });
+      entry.translations.set(cacheKey, translated);
+    }
+    article.innerHTML = entry.isOverall
+      ? buildOverallReportInner(translated, entry.opts, langState)
+      : buildReviewCardInner(translated, entry.title, entry.opts, langState);
+    const nextStatus = article.querySelector('[data-rpt-lang-status]');
+    if (nextStatus) {
+      nextStatus.innerHTML = `<span class="ok">Ulasan ditampilkan dalam bahasa <b>${esc(targetLang)}</b>.</span>`;
+    }
+  } catch (err) {
+    if (selEl) selEl.disabled = false;
+    if (applyBtn) applyBtn.disabled = false;
+    if (statusEl) {
+      statusEl.innerHTML = `<span class="del">Gagal menerjemahkan (${esc(err.message)}).</span>`;
+    }
+  }
+}
+
+export function initReportActions() {
+  if (reportActionsBound || typeof document === 'undefined') return;
+  reportActionsBound = true;
+
+  document.addEventListener('click', (e) => {
+    const polishBtn = e.target.closest('[data-rpt-polish-btn]');
+    if (polishBtn) {
+      const box = polishBtn.closest('[data-rpt-resp-box]');
+      if (!box) return;
+      const orig = box.querySelector('[data-rpt-orig]');
+      const polished = box.querySelector('[data-rpt-polished]');
+      if (!orig || !polished) return;
+      const showingPolished = !polished.hidden;
+      polished.hidden = showingPolished;
+      orig.hidden = !showingPolished;
+      polishBtn.classList.toggle('on', !showingPolished);
+      polishBtn.innerHTML = showingPolished
+        ? `${icon('sparkles', 13)} Show Polished Writing`
+        : `${icon('arrow-left', 13)} Show Highlighted Original`;
+      return;
+    }
+
+    const applyBtn = e.target.closest('[data-rpt-lang-apply]');
+    if (applyBtn) {
+      const article = applyBtn.closest('.rpt[data-rpt-id]');
+      const customEl = article?.querySelector('[data-rpt-lang-custom]');
+      const customVal = (customEl?.value || '').trim();
+      if (!customVal) {
+        const statusEl = article?.querySelector('[data-rpt-lang-status]');
+        if (statusEl) statusEl.innerHTML = '<span class="del">Ketik nama bahasa terlebih dahulu.</span>';
+        customEl?.focus();
+        return;
+      }
+      setFeedbackLanguage('__custom__', customVal);
+      translateAndRenderArticle(article, customVal, { selected: '__custom__', custom: customVal, effective: customVal });
+    }
+  });
+
+  document.addEventListener('change', (e) => {
+    const selEl = e.target.closest('[data-rpt-lang-sel]');
+    if (!selEl) return;
+    const article = selEl.closest('.rpt[data-rpt-id]');
+    if (!article) return;
+    const customEl = article.querySelector('[data-rpt-lang-custom]');
+    const applyBtn = article.querySelector('[data-rpt-lang-apply]');
+    if (selEl.value === '__custom__') {
+      if (customEl) {
+        customEl.hidden = false;
+        customEl.focus();
+      }
+      if (applyBtn) applyBtn.hidden = false;
+      return;
+    }
+    if (customEl) customEl.hidden = true;
+    if (applyBtn) applyBtn.hidden = true;
+    setFeedbackLanguage(selEl.value, '');
+    translateAndRenderArticle(article, selEl.value, { selected: selEl.value, custom: '', effective: selEl.value });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const customEl = e.target.closest('[data-rpt-lang-custom]');
+    if (!customEl) return;
+    e.preventDefault();
+    customEl.closest('.rpt')?.querySelector('[data-rpt-lang-apply]')?.click();
+  });
+}
+
+export function renderOverallReport(o, opts = {}) {
+  const rptId = registerReportEntry({ baseData: o, title: 'Full Assessment Report (Part 1–3)', opts, isOverall: true });
+  return `<article class="rpt" data-rpt-id="${esc(rptId)}">
+    ${buildOverallReportInner(o, opts)}
   </article>`;
 }

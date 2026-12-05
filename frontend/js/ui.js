@@ -343,54 +343,46 @@ export function cropImageByBox(dataUrl, box) {
   });
 }
 
+export const FEEDBACK_LANGUAGE_OPTIONS = [
+  { value: 'Indonesian', label: 'Bahasa Indonesia' },
+  { value: 'English', label: 'English' },
+  { value: 'Malay', label: 'Bahasa Melayu' },
+  { value: 'Japanese', label: '日本語 (Japanese)' },
+  { value: 'Korean', label: '한국어 (Korean)' },
+  { value: 'Mandarin Chinese', label: '中文 (Mandarin)' },
+  { value: 'Arabic', label: 'العربية (Arabic)' },
+  { value: 'Spanish', label: 'Español (Spanish)' },
+  { value: 'French', label: 'Français (French)' },
+  { value: 'German', label: 'Deutsch (German)' },
+];
+
 const FB_LANG_KEY = 'ielts_feedback_lang';
 const FB_LANG_CUSTOM_KEY = 'ielts_feedback_lang_custom';
 
-export function getFeedbackLanguage() {
-  if (typeof window === 'undefined' || !window.localStorage) return 'Indonesian';
+export function getFeedbackLanguageState() {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { selected: 'Indonesian', custom: '', effective: 'Indonesian' };
+  }
   try {
     const sel = window.localStorage.getItem(FB_LANG_KEY) || 'Indonesian';
-    if (sel === '__custom__') {
-      return (window.localStorage.getItem(FB_LANG_CUSTOM_KEY) || '').trim() || 'Indonesian';
-    }
-    return sel;
+    const custom = (window.localStorage.getItem(FB_LANG_CUSTOM_KEY) || '').trim();
+    const effective = sel === '__custom__' ? custom || 'Indonesian' : sel;
+    return { selected: sel, custom, effective };
   } catch {
-    return 'Indonesian';
+    return { selected: 'Indonesian', custom: '', effective: 'Indonesian' };
   }
 }
 
-export function initFeedbackLanguage(root = document) {
-  if (typeof document === 'undefined') return;
-  const selEl = root.querySelector('#fbLangSelect');
-  const customEl = root.querySelector('#fbLangCustom');
-  if (!selEl) return;
+export function getFeedbackLanguage() {
+  return getFeedbackLanguageState().effective;
+}
 
+export function setFeedbackLanguage(selected, custom = '') {
+  if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    const saved = window.localStorage.getItem(FB_LANG_KEY) || 'Indonesian';
-    const savedCustom = window.localStorage.getItem(FB_LANG_CUSTOM_KEY) || '';
-    const hasOpt = Array.from(selEl.options).some((o) => o.value === saved);
-    selEl.value = hasOpt ? saved : 'Indonesian';
-    if (customEl) {
-      customEl.value = savedCustom;
-      customEl.hidden = selEl.value !== '__custom__';
+    window.localStorage.setItem(FB_LANG_KEY, selected || 'Indonesian');
+    if (selected === '__custom__') {
+      window.localStorage.setItem(FB_LANG_CUSTOM_KEY, String(custom || '').trim());
     }
   } catch {}
-
-  selEl.onchange = () => {
-    try {
-      window.localStorage.setItem(FB_LANG_KEY, selEl.value);
-    } catch {}
-    if (customEl) {
-      customEl.hidden = selEl.value !== '__custom__';
-      if (!customEl.hidden) customEl.focus();
-    }
-  };
-
-  if (customEl) {
-    customEl.oninput = () => {
-      try {
-        window.localStorage.setItem(FB_LANG_CUSTOM_KEY, customEl.value);
-      } catch {}
-    };
-  }
 }

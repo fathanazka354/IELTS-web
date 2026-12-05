@@ -3,7 +3,7 @@ const { IELTS_TOPICS, WRITING_SUBTYPES } = require('../constants/ielts');
 const { readQuestionsRaw, saveCustomQuestion, readHistory, deleteHistoryById } = require('../storage/jsonStore');
 const { createApiError } = require('../services/aiClient');
 const { generateQuestion, generateSpeakingSession, generateQuestionFromImage, generateWritingGame } = require('../services/questionService');
-const { reviewSingle, reviewSpeakingPart, summarizeFullSpeaking } = require('../services/reviewService');
+const { reviewSingle, reviewSpeakingPart, summarizeFullSpeaking, translateReviewReport } = require('../services/reviewService');
 const { analyzeBrainstorm, checkPracticeSections, finalizePractice } = require('../services/practiceService');
 
 function sendJson(res, status, body) {
@@ -72,6 +72,10 @@ async function handleApiRequest(req, res, pathname) {
   if (pathname === '/api/review/overall' && req.method === 'POST') {
     const payload = await readJsonBody(req);
     return sendJson(res, 200, summarizeFullSpeaking(payload.partReports || []));
+  }
+  if (pathname === '/api/review/translate' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await translateReviewReport(payload));
   }
   if (pathname === '/api/practice/brainstorm' && req.method === 'POST') {
     const payload = await readJsonBody(req);

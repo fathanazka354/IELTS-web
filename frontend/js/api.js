@@ -28,6 +28,7 @@ export const api = {
   reviewSingle: (payload) => postJson('/api/review', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
   reviewSpeakingPart: (payload) => postJson('/api/review/part', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
   reviewOverall: (partReports) => postJson('/api/review/overall', { partReports }),
+  translateReview: (payload) => postJson('/api/review/translate', payload),
   practiceBrainstorm: (payload) => postJson('/api/practice/brainstorm', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
   practiceCheck: (payload) => postJson('/api/practice/check', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
   practiceFinalize: (payload) => postJson('/api/practice/finalize', { feedbackLanguage: getFeedbackLanguage(), ...payload }),
