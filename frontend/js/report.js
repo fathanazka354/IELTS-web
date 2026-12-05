@@ -6,7 +6,9 @@ import { icon } from './ui.js';
 function renderHighlightedText(text, corrections = []) {
   const raw = String(text || '');
   if (!raw.trim()) return '-';
-  const validCorrs = (corrections || []).filter((c) => String(c?.original || '').trim().length >= 2);
+  const validCorrs = (corrections || []).filter(
+    (c) => String(c?.original || '').trim().length >= 2 && String(c?.severity || 'error').toLowerCase() !== 'style'
+  );
   if (!validCorrs.length) return esc(raw);
 
   const lower = raw.toLowerCase();
@@ -32,6 +34,33 @@ function renderHighlightedText(text, corrections = []) {
   }
   if (cursor < raw.length) out += esc(raw.slice(cursor));
   return out;
+}
+
+export function renderVocabRecommendations(items = []) {
+  const rows = (items || [])
+    .filter((v) => v && (v.core_word || (Array.isArray(v.synonyms) && v.synonyms.length)))
+    .map((v) => {
+      const syns = (Array.isArray(v.synonyms) ? v.synonyms : [])
+        .map((s) => String(s || '').trim())
+        .filter(Boolean);
+      const synPills = syns.length
+        ? `<div class="row" style="gap:5px;flex-wrap:wrap">${syns
+            .map((s) => `<span class="pill">${esc(s)}</span>`)
+            .join('')}</div>`
+        : '<span class="m">-</span>';
+      return `<tr>
+        <td><b>${esc(v.core_word || '-')}</b> ${v.core_word ? playBtnHtml(v.core_word, 'Play', 0.9) : ''}${v.replaces ? `<div class="m" style="margin-top:4px;font-size:12px">Ganti dari: <i>${esc(v.replaces)}</i></div>` : ''}</td>
+        <td>${synPills}</td>
+        <td>${esc(v.tutor_tip || '-')}${v.sample_sentence ? `<div class="m" style="margin-top:5px;font-size:12.5px"><b>Contoh:</b> ${esc(v.sample_sentence)} ${playBtnHtml(v.sample_sentence, 'Play', 0.92)}</div>` : ''}</td>
+      </tr>`;
+    })
+    .join('');
+  if (!rows) return '';
+  return `<div class="rpt-sec">
+    <h3>Tutor Vocabulary &amp; Synonym Pack (Untuk Retake &amp; Variasi Rewrite)</h3>
+    <p class="m" style="margin:0 0 8px;font-size:12.5px">Pilih dan kombinasikan 2–3 persamaan kata di bawah saat mengulang tes atau menulis ulang agar bahasa tetap natural dan tidak terkesan menghafal satu pola.</p>
+    <table class="rpt-tbl"><thead><tr><th>Kosakata Target</th><th>2–3 Persamaan / Variasi Alami</th><th>Catatan Tutor &amp; Contoh Retake</th></tr></thead><tbody>${rows}</tbody></table>
+  </div>`;
 }
 
 export function renderFormulasTable(formulas = [], heading = 'Grammar &amp; Word-Combination Formulas') {
@@ -221,15 +250,21 @@ export function renderReportBody(j, opts = {}) {
     : '';
 
   const collRows = (j.collocation_tips || [])
-    .map(
-      (c) =>
-        `<tr><td>${esc(c.weak_or_informal)}</td><td><b>${esc(c.natural_collocation)}</b> ${playBtnHtml(c.natural_collocation, 'Play', 0.9)}</td><td>${esc(c.usage_note)}</td></tr>`
-    )
+    .map((c) => {
+      const alts = Array.isArray(c.alternatives) ? c.alternatives.map((a) => String(a || '').trim()).filter(Boolean) : [];
+      const altHtml = alts.length
+        ? `<div class="row" style="gap:4px;flex-wrap:wrap;margin-top:5px"><span class="m" style="font-size:11.5px">Persamaan:</span>${alts
+            .map((a) => `<span class="pill">${esc(a)}</span>`)
+            .join('')}</div>`
+        : '';
+      return `<tr><td>${esc(c.weak_or_informal)}</td><td><b>${esc(c.natural_collocation)}</b> ${playBtnHtml(c.natural_collocation, 'Play', 0.9)}${altHtml}</td><td>${esc(c.usage_note)}</td></tr>`;
+    })
     .join('');
   const collTbl = collRows
-    ? `<div class="rpt-sec"><h3>Academic Collocations &amp; Register Upgrades</h3><table class="rpt-tbl"><thead><tr><th>Instead Of</th><th>Natural Band 7.5+ Collocation</th><th>Tutor Note</th></tr></thead><tbody>${collRows}</tbody></table></div>`
+    ? `<div class="rpt-sec"><h3>Academic Collocations &amp; Register Upgrades</h3><table class="rpt-tbl"><thead><tr><th>Instead Of</th><th>Natural Band 7.5+ Collocation &amp; Alternatives</th><th>Tutor Note</th></tr></thead><tbody>${collRows}</tbody></table></div>`
     : '';
 
+  const vocabRecHtml = renderVocabRecommendations(j.vocab_recommendations);
   const formulasTbl = renderFormulasTable(j.grammar_formulas);
   const memHtml = renderMemorizationBox(j.memorization_advice);
   const readHtml = renderReadingRecommendations(j.reading_recommendations, j._groundingSources);
@@ -266,6 +301,7 @@ export function renderReportBody(j, opts = {}) {
     swHtml +
     corrTbl +
     collTbl +
+    vocabRecHtml +
     formulasTbl +
     upgHtml +
     memHtml +

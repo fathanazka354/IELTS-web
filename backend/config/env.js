@@ -85,7 +85,7 @@ const config = {
   frontendDir: resolvePath(process.env.FRONTEND_DIR, ['frontend', 'public']),
   maxHistory: toPositiveInt(process.env.MAX_HISTORY, 200),
   feedbackLanguage: process.env.FEEDBACK_LANGUAGE || 'Indonesian',
-  targetUpgradeBand: process.env.TARGET_UPGRADE_BAND || '7.5',
+  targetUpgradeBand: process.env.TARGET_UPGRADE_BAND || '8.5',
 };
 
 function getActiveModel() {

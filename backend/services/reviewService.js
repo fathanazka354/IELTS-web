@@ -22,7 +22,7 @@ function capCriterion(criteria, namePattern, maxBand) {
   }
 }
 
-function calibrateEvaluationResult(result, { type, part, response = '', items = [] }) {
+function calibrateEvaluationResult(result, { type, part, response = '', items = [], hasReferenceVisual = true }) {
   if (!result || typeof result !== 'object' || !Array.isArray(result.criteria) || !result.criteria.length) {
     return result;
   }
@@ -35,7 +35,8 @@ function calibrateEvaluationResult(result, { type, part, response = '', items = 
     const cleanText = String(response || '').trim();
     const words = cleanText ? cleanText.split(/\s+/).length : 0;
     const minWords = part === 'Task 1' ? 150 : 250;
-    const corrCount = Array.isArray(result.corrections) ? result.corrections.length : 0;
+    const allCorrs = Array.isArray(result.corrections) ? result.corrections : [];
+    const realErrCount = allCorrs.filter((c) => String(c?.severity || 'error').toLowerCase() !== 'style').length;
 
     const audit = result.audit && typeof result.audit === 'object' ? result.audit : null;
 
@@ -54,20 +55,22 @@ function calibrateEvaluationResult(result, { type, part, response = '', items = 
       capCriterion(result.criteria, /task/i, 5.5);
     }
 
-    // Enforce official IELTS audit caps (off-topic, missing overview/visuals/figures, weak paragraphing, error ratio)
+    // Enforce official IELTS audit caps without unfairly penalizing clean Band 8-9 essays
     if (audit) {
       if (audit.off_topic === true) {
         capCriterion(result.criteria, /task/i, 2.0);
         capCriterion(result.criteria, /coherence/i, 3.0);
       }
-      if (audit.memorised_template === true) {
+      if (audit.memorised_template === true && (audit.off_topic === true || Number(audit.error_free_sentence_ratio || 0) < 0.6)) {
         capCriterion(result.criteria, /task/i, 3.5);
         capCriterion(result.criteria, /lexical|gramma/i, 4.0);
       }
       if (part === 'Task 1') {
         if (audit.has_clear_overview === false) capCriterion(result.criteria, /task/i, 5.0);
-        if (audit.covers_all_visuals === false) capCriterion(result.criteria, /task/i, 4.5);
-        if (audit.has_accurate_figures === false) capCriterion(result.criteria, /task/i, 4.5);
+        if (hasReferenceVisual) {
+          if (audit.covers_all_visuals === false) capCriterion(result.criteria, /task/i, 4.5);
+          if (audit.has_accurate_figures === false) capCriterion(result.criteria, /task/i, 4.5);
+        }
       }
       if (Number.isFinite(Number(audit.paragraph_count)) && Number(audit.paragraph_count) <= 2) {
         capCriterion(result.criteria, /coherence/i, 4.5);
@@ -88,11 +91,14 @@ function calibrateEvaluationResult(result, { type, part, response = '', items = 
       }
     }
 
-    // Enforce objective error-density ceiling on Lexical Resource & Grammatical Range
-    if (words < 100 && corrCount >= 6) {
-      capCriterion(result.criteria, /lexical|gramma/i, 3.5);
-    } else if (corrCount >= Math.max(8, Math.ceil(words / 14))) {
-      capCriterion(result.criteria, /lexical|gramma/i, 4.5);
+    // Enforce error-density ceiling ONLY on genuine errors (not optional style tweaks) when sentence ratio isn't already high
+    const sentenceRatioHigh = audit && Number.isFinite(Number(audit.error_free_sentence_ratio)) && Number(audit.error_free_sentence_ratio) >= 0.75;
+    if (!sentenceRatioHigh) {
+      if (words < 100 && realErrCount >= 6) {
+        capCriterion(result.criteria, /lexical|gramma/i, 3.5);
+      } else if (realErrCount >= Math.max(8, Math.ceil(words / 14))) {
+        capCriterion(result.criteria, /lexical|gramma/i, 4.5);
+      }
     }
   } else if (type === 'speaking') {
     const audit = result.audit && typeof result.audit === 'object' ? result.audit : null;
@@ -140,7 +146,12 @@ async function reviewSingle(payload) {
   }
 
   const rawResult = await runPrompt(promptText, { inlineParts, temperature: 0.1 });
-  const result = calibrateEvaluationResult(rawResult, { type, part, response });
+  const result = calibrateEvaluationResult(rawResult, {
+    type,
+    part,
+    response,
+    hasReferenceVisual: Boolean(hasImage || visual),
+  });
   const { audioBase64: _a, audioMimeType: _am, imageBase64: _i, imageMimeType: _im, ...rest } = payload;
 
   prependHistory({
@@ -253,6 +264,10 @@ function summarizeFullSpeaking(partReports = []) {
       strengths: r.result?.strengths || [],
       weaknesses: r.result?.weaknesses || [],
       corrections: r.result?.corrections || [],
+      collocation_tips: r.result?.collocation_tips || [],
+      vocab_recommendations: r.result?.vocab_recommendations || [],
+      grammar_formulas: r.result?.grammar_formulas || [],
+      audit: r.result?.audit || undefined,
       next_steps: r.result?.next_steps || [],
     })),
   };
