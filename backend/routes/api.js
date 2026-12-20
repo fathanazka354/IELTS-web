@@ -5,6 +5,7 @@ const { createApiError } = require('../services/aiClient');
 const { generateQuestion, generateSpeakingSession, generateQuestionFromImage, generateWritingGame } = require('../services/questionService');
 const { reviewSingle, reviewSpeakingPart, summarizeFullSpeaking, translateReviewReport } = require('../services/reviewService');
 const { analyzeBrainstorm, checkPracticeSections, finalizePractice } = require('../services/practiceService');
+const { analyzeOrGenerateFastTrack, generateImitativePair, reviewImitativeAttempt } = require('../services/fastTrackService');
 
 function sendJson(res, status, body) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
@@ -48,6 +49,17 @@ async function handleApiRequest(req, res, pathname) {
   if (pathname === '/api/writing/game' && req.method === 'POST') {
     const payload = await readJsonBody(req);
     return sendJson(res, 200, await generateWritingGame(payload));
+  }
+  if (pathname === '/api/writing/fasttrack/analyze' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    return sendJson(res, 200, await analyzeOrGenerateFastTrack(payload));
+  }
+  if (pathname === '/api/writing/fasttrack/imitate' && req.method === 'POST') {
+    const payload = await readJsonBody(req);
+    if (payload?.action === 'review') {
+      return sendJson(res, 200, await reviewImitativeAttempt(payload));
+    }
+    return sendJson(res, 200, await generateImitativePair(payload));
   }
   if (pathname === '/api/questions/generate' && req.method === 'POST') {
     const payload = await readJsonBody(req);
