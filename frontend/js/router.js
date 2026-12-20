@@ -25,14 +25,7 @@ export function parseRoute(loc = window.location) {
   const filter = VALID_FILTERS.has(rawFilter) ? rawFilter : 'all';
 
   const rawMode = (qs.get('mode') || 'sim').toLowerCase();
-  const mode =
-    rawMode === 'practice'
-      ? 'practice'
-      : rawMode === 'games'
-      ? 'games'
-      : rawMode === 'fasttrack'
-      ? 'fasttrack'
-      : 'sim';
+  const mode = rawMode === 'practice' ? 'practice' : rawMode === 'games' ? 'games' : 'sim';
 
   return {
     tab,

@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderReviewCard } from './report.js';
+import { createFastTrackModule } from './fastTrack.js';
 import { focusBtnHtml, icon, isFocusMode, loadingCardHtml, renderBandOptions, renderStatChip, respTabsHtml, setFocusMode, showTestExitModal, spinnerHtml, syncResponsiveMenus } from './ui.js';
 import {
   BUILTIN_COLLOCATION_SETS,
@@ -61,9 +62,9 @@ export function createGamesModule({
   container,
   getSubtypes = () => FALLBACK_WRITING_SUBTYPES,
   getTopics = () => [],
-  onOpenWorkshop = null,
 }) {
   const isSpeaking = type === 'speaking';
+  let fastTrack = null;
 
   const gm = {
     view: 'hub',
@@ -268,6 +269,22 @@ export function createGamesModule({
   }
 
   function openGame(gameType, { part, subType } = {}) {
+    if (!isSpeaking && (gameType === 'task2_analysis' || gameType === 'task2_imitative')) {
+      if (!fastTrack) {
+        fastTrack = createFastTrackModule({
+          container,
+          getTopics,
+          onBack: () => {
+            gm.view = 'hub';
+            render();
+          },
+        });
+      }
+      gm.view = 'task2_workshop';
+      if (gameType === 'task2_imitative') fastTrack.openImitative();
+      else fastTrack.openCategory(subType || '');
+      return;
+    }
     if (part) gm.selectedPart = part;
     if (subType) gm.selectedSubType = subType;
     gm.view = gameType;
@@ -413,6 +430,8 @@ export function createGamesModule({
       { id: 'gap_fill', group: 'puzzles', iconName: 'puzzle', title: 'Word-Bridge Puzzle', desc: 'Drag or tap linking, sequencing, and data words into model answers.' },
       { id: 'order_scramble', group: 'puzzles', iconName: 'layers', title: 'Order Scramble', desc: 'Reorder shuffled paragraphs or PEEL sentences into logical IELTS flow.' },
       { id: 'upgrade_spot', group: 'puzzles', iconName: 'sparkles', title: 'Spot & Upgrade', desc: 'Fix subtle Task 1 & 2 grammar errors ("despite of") and learn X + Y formulas.' },
+      { id: 'task2_analysis', group: 'puzzles', iconName: 'layers', title: 'Task 2 Question Analysis (4 Aspects)', desc: 'Analyze Tema & Bridging, OW & RT, Type of Prompt, and POV, then Brainstorm or Imitate.' },
+      { id: 'task2_imitative', group: 'puzzles', iconName: 'pencil', title: 'Task 2 Imitative Writing', desc: 'Adapt a Model Essay by editing ONLY Introduction, Collocation/RV/BR, and Evaluation.' },
     ];
   }
 
@@ -497,8 +516,8 @@ export function createGamesModule({
             <div class="row" style="gap:6px;flex-wrap:wrap">
               <button type="button" class="p" data-cat-play="${esc(defaultGame)}" data-part="${esc(gm.hubWrPart)}" data-sub="${esc(cat.id)}">${icon('gamepad', 15)} Play Games</button>
               ${
-                gm.hubWrPart === 'Task 2' && onOpenWorkshop
-                  ? `<button type="button" class="ghost" data-cat-workshop="${esc(cat.id)}">${icon('layers', 15)} Task 2 Workshop</button>`
+                gm.hubWrPart === 'Task 2'
+                  ? `<button type="button" class="ghost" data-cat-workshop="${esc(cat.id)}">${icon('layers', 15)} Question Analysis &amp; Imitative</button>`
                   : ''
               }
             </div>
@@ -991,6 +1010,10 @@ export function createGamesModule({
 
   function render() {
     if (!container) return;
+    if (gm.view === 'task2_workshop' && fastTrack) {
+      fastTrack.render();
+      return;
+    }
     const statusHtml = gm.busy
       ? loadingCardHtml('Generating AI game / evaluating response...', `Calibrating challenge to Target Band ${gm.targetBand}.`)
       : gm.error
@@ -1214,11 +1237,9 @@ export function createGamesModule({
     container.querySelectorAll('[data-cat-play]').forEach((btn) => {
       btn.onclick = () => openGame(btn.dataset.catPlay, { part: btn.dataset.part, subType: btn.dataset.sub });
     });
-    if (onOpenWorkshop) {
-      container.querySelectorAll('[data-cat-workshop]').forEach((btn) => {
-        btn.onclick = () => onOpenWorkshop(btn.dataset.catWorkshop);
-      });
-    }
+    container.querySelectorAll('[data-cat-workshop]').forEach((btn) => {
+      btn.onclick = () => openGame('task2_analysis', { part: 'Task 2', subType: btn.dataset.catWorkshop });
+    });
     container.querySelectorAll('[data-gm-back]').forEach((btn) => {
       btn.onclick = async () => {
         if (isFocusMode() || gm.tickId !== null) {

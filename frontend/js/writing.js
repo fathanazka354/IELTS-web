@@ -5,7 +5,6 @@ import { renderReviewCard } from './report.js';
 import { setSelectIfValid } from './router.js';
 import { createPracticeController } from './practice.js';
 import { createGamesModule } from './games.js';
-import { createFastTrackModule } from './fastTrack.js';
 import { cropImageByBox, icon, loadingCardHtml, loadingInlineHtml, setButtonLoading, setFocusMode, showTestExitModal, syncResponsiveMenus } from './ui.js';
 
 const WR_LIMIT = { 'Task 1': 1200, 'Task 2': 2400 };
@@ -27,19 +26,11 @@ export function createWritingModule(
     onLocalBankUpdated,
     onSyncRoute: () => syncRoute(),
   });
-  const fastTrack = createFastTrackModule({
-    container: $('wrFastTrack'),
-    getTopics: getTopicsList,
-  });
   const games = createGamesModule({
     type: 'writing',
     container: $('wrGames'),
     getSubtypes,
     getTopics: getTopicsList,
-    onOpenWorkshop: (catId) => {
-      setMode('fasttrack');
-      fastTrack.openCategory(catId);
-    },
   });
   let wrCur = '';
   let wrCurTopic = '';
@@ -467,18 +458,10 @@ export function createWritingModule(
 
   function setMode(nextMode, { updateRoute = true } = {}) {
     setFocusMode(false);
-    wrMode =
-      nextMode === 'practice'
-        ? 'practice'
-        : nextMode === 'games'
-        ? 'games'
-        : nextMode === 'fasttrack'
-        ? 'fasttrack'
-        : 'sim';
+    wrMode = nextMode === 'practice' ? 'practice' : nextMode === 'games' ? 'games' : 'sim';
     $('wrModeSim').className = wrMode === 'sim' ? 'on' : '';
     $('wrModePractice').className = wrMode === 'practice' ? 'on' : '';
     if ($('wrModeGames')) $('wrModeGames').className = wrMode === 'games' ? 'on' : '';
-    if ($('wrModeFastTrack')) $('wrModeFastTrack').className = wrMode === 'fasttrack' ? 'on' : '';
     syncResponsiveMenus($('wrSection'));
 
     if ($('wrSubType') && $('wrSubType').options.length <= 1) populateSubTypeSelect();
@@ -488,7 +471,6 @@ export function createWritingModule(
       $('wrWork').hidden = true;
       $('wrResultView').hidden = true;
       if ($('wrGames')) $('wrGames').hidden = true;
-      if ($('wrFastTrack')) $('wrFastTrack').hidden = true;
       $('wrPractice').hidden = false;
       practice.render();
     } else if (wrMode === 'games') {
@@ -496,21 +478,11 @@ export function createWritingModule(
       $('wrWork').hidden = true;
       $('wrResultView').hidden = true;
       $('wrPractice').hidden = true;
-      if ($('wrFastTrack')) $('wrFastTrack').hidden = true;
       if ($('wrGames')) $('wrGames').hidden = false;
       games.render();
-    } else if (wrMode === 'fasttrack') {
-      wrStopT();
-      $('wrWork').hidden = true;
-      $('wrResultView').hidden = true;
-      $('wrPractice').hidden = true;
-      if ($('wrGames')) $('wrGames').hidden = true;
-      if ($('wrFastTrack')) $('wrFastTrack').hidden = false;
-      fastTrack.render();
     } else {
       $('wrPractice').hidden = true;
       if ($('wrGames')) $('wrGames').hidden = true;
-      if ($('wrFastTrack')) $('wrFastTrack').hidden = true;
       if ($('wrResultView').innerHTML.trim()) $('wrResultView').hidden = false;
       else $('wrWork').hidden = false;
     }
@@ -535,12 +507,6 @@ export function createWritingModule(
         mode: 'games',
         part: $('wrPart').value || 'Task 1',
         subType: $('wrSubType')?.value || '',
-      };
-    }
-    if (wrMode === 'fasttrack') {
-      return {
-        mode: 'fasttrack',
-        part: 'Task 2',
       };
     }
     return {
@@ -630,7 +596,6 @@ export function createWritingModule(
   $('wrModeSim').onclick = () => switchModeSafely('sim');
   $('wrModePractice').onclick = () => switchModeSafely('practice');
   if ($('wrModeGames')) $('wrModeGames').onclick = () => switchModeSafely('games');
-  if ($('wrModeFastTrack')) $('wrModeFastTrack').onclick = () => switchModeSafely('fasttrack');
   if ($('wrBackBtn')) {
     $('wrBackBtn').onclick = async () => {
       const guard = getActiveGuard();

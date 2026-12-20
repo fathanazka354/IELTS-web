@@ -83,7 +83,7 @@ function findBridgingTokenIdx(tokens, bridgingPhrases = []) {
   return out;
 }
 
-export function createFastTrackModule({ container, getTopics = () => [] }) {
+export function createFastTrackModule({ container, getTopics = () => [], onBack = null }) {
   const st = {
     subTab: 'workshop', // 'workshop' | 'guide'
     workshopStep: 0, // 0: categories, 1: 4-aspect initial observation, 2: choose path, 3: execute path, 4: polish & examiner
@@ -262,7 +262,10 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     return `<div class="card">
       <div class="row-between" style="gap:12px">
         <div>
-          <h2 class="card-title">Writing Task 2 Workshop</h2>
+          <div class="row" style="gap:8px;margin-bottom:4px">
+            ${onBack ? `<button type="button" id="ftBackHub" class="ghost">${icon('arrow-left', 14)} Back to Categories</button>` : ''}
+            <h2 class="card-title" style="margin:0">Writing Task 2 · Question Analysis &amp; Imitative Writing</h2>
+          </div>
           <p class="m" style="margin:0">Pilih <b>Kategori Writing Task 2</b> → Analisis <b>4 Aspek</b> (Tema &amp; Bridging, OW &amp; RT, Type of Prompt, POV) → Pilih <b>Brainstorming Ideas</b> atau <b>Imitative Writing</b> → Polish &amp; Nilai Examiner.</p>
         </div>
         ${statsBarHtml()}
@@ -1075,6 +1078,9 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
   }
 
   function bindEvents() {
+    const backHub = container.querySelector('#ftBackHub');
+    if (backHub && onBack) backHub.onclick = () => onBack();
+
     container.querySelectorAll('[data-ft-tab]').forEach((btn) => {
       btn.onclick = () => {
         st.subTab = btn.dataset.ftTab;
@@ -1624,6 +1630,12 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       } else {
         st.workshopStep = 0;
       }
+      render();
+    },
+    openImitative: () => {
+      st.subTab = 'workshop';
+      st.chosenPath = 'imitative';
+      st.workshopStep = 3;
       render();
     },
     openTab: (tabName) => {
