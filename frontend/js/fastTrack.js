@@ -1,6 +1,7 @@
 import { esc } from './utils.js';
 import { api } from './api.js';
 import { renderReviewCard } from './report.js';
+import { destroyEditorsIn, mountCKEditorsIn } from './editor.js';
 import { icon, loadingCardHtml, renderStatChip, respTabsHtml, spinnerHtml, syncResponsiveMenus } from './ui.js';
 import {
   ESSAY_ELEMENT_LEGEND,
@@ -715,19 +716,19 @@ export function createFastTrackModule({ container, getTopics = () => [], onBack 
       <div class="form-grid" style="margin-top:14px">
         <div class="opt full">
           <label for="ftBrainStance">1. Introduction &amp; Thesis Statement (Tema ${esc(getLabel(FASTTRACK_THEMES, q.theme))} + OW/RT + Jawaban Prompt)</label>
-          <textarea id="ftBrainStance" style="min-height:74px" placeholder="Parafrase topik sesuai Tema (${esc(getLabel(FASTTRACK_THEMES, q.theme))}) + OW/RT, lalu tulis Thesis Statement untuk ${esc(getLabel(POV_COUNT_OPTIONS, q.povCount))}...">${esc(st.brainStance)}</textarea>
+          <textarea id="ftBrainStance" data-ckeditor="1" style="min-height:74px" placeholder="Parafrase topik sesuai Tema (${esc(getLabel(FASTTRACK_THEMES, q.theme))}) + OW/RT, lalu tulis Thesis Statement untuk ${esc(getLabel(POV_COUNT_OPTIONS, q.povCount))}...">${esc(st.brainStance)}</textarea>
         </div>
         <div class="opt">
           <label for="ftBrain1">2. Body Paragraph 1 (Topic Sentence + 4E: Example / Explanation)</label>
-          <textarea id="ftBrain1" style="min-height:110px" placeholder="Tulis ide utama Body 1 beserta alasan, contoh, atau penanda RV/IP sesuai POV...">${esc(st.brainBody1)}</textarea>
+          <textarea id="ftBrain1" data-ckeditor="1" style="min-height:110px" placeholder="Tulis ide utama Body 1 beserta alasan, contoh, atau penanda RV/IP sesuai POV...">${esc(st.brainBody1)}</textarea>
         </div>
         <div class="opt">
           <label for="ftBrain2">3. Body Paragraph 2 (Topic Sentence + 4E / Concession / Solutions)</label>
-          <textarea id="ftBrain2" style="min-height:110px" placeholder="Tulis ide utama Body 2 beserta penjelasan &amp; contoh...">${esc(st.brainBody2)}</textarea>
+          <textarea id="ftBrain2" data-ckeditor="1" style="min-height:110px" placeholder="Tulis ide utama Body 2 beserta penjelasan &amp; contoh...">${esc(st.brainBody2)}</textarea>
         </div>
         <div class="opt full">
           <label for="ftBrainConcl">4. Conclusion / Evaluation (Restate Thesis + Rangkuman / Proviso)</label>
-          <textarea id="ftBrainConcl" style="min-height:70px" placeholder="Rangkum poin Body 1 &amp; 2 + tegaskan posisi (gunakan Impersonal Style bila POV Anda)...">${esc(st.brainConclusion)}</textarea>
+          <textarea id="ftBrainConcl" data-ckeditor="1" style="min-height:70px" placeholder="Rangkum poin Body 1 &amp; 2 + tegaskan posisi (gunakan Impersonal Style bila POV Anda)...">${esc(st.brainConclusion)}</textarea>
         </div>
       </div>
 
@@ -901,7 +902,7 @@ export function createFastTrackModule({ container, getTopics = () => [], onBack 
       <div class="ft-slot intro">
         <label for="ftImIntro">${esc(pair.slots.intro.label)}</label>
         <div class="m" style="margin-bottom:6px">${esc(pair.slots.intro.hint)}</div>
-        <textarea id="ftImIntro" style="min-height:80px" placeholder="${esc(pair.slots.intro.placeholder)}">${esc(st.imIntro)}</textarea>
+        <textarea id="ftImIntro" data-ckeditor="1" style="min-height:80px" placeholder="${esc(pair.slots.intro.placeholder)}">${esc(st.imIntro)}</textarea>
       </div>
 
       <div class="ft-slot coll">
@@ -924,7 +925,7 @@ export function createFastTrackModule({ container, getTopics = () => [], onBack 
       <div class="ft-slot eval">
         <label for="ftImConcl">${esc(pair.slots.conclusion.label)}</label>
         <div class="m" style="margin-bottom:6px">${esc(pair.slots.conclusion.hint)}</div>
-        <textarea id="ftImConcl" style="min-height:80px" placeholder="${esc(pair.slots.conclusion.placeholder)}">${esc(st.imConclusion)}</textarea>
+        <textarea id="ftImConcl" data-ckeditor="1" style="min-height:80px" placeholder="${esc(pair.slots.conclusion.placeholder)}">${esc(st.imConclusion)}</textarea>
       </div>
 
       ${st.imError ? `<div class="del" style="margin-top:10px">${esc(st.imError)}</div>` : ''}
@@ -975,7 +976,7 @@ export function createFastTrackModule({ container, getTopics = () => [], onBack 
         <div class="ft-check-row ok"><b>Checklist Sebelum Submit (Standar Band 7.5+):</b><span>1) Tema &amp; Bridging selaras di Introduction · 2) OW &amp; RT terjaga (tidak off-topic) · 3) Prompt terjawab tepat · 4) POV konsisten (RV untuk pihak ketiga, IP untuk opini penulis) · 5) Tanpa contractions (<i>don't → do not</i>) &amp; panjang ideal 250–300 kata.</span></div>
       </div>
 
-      <textarea id="ftFinalDraft" style="min-height:240px" placeholder="Tulis atau poles esai Task 2 utuh Anda di sini (minimal 250 kata, ideal 250–300 kata)...">${esc(st.finalEssayDraft)}</textarea>
+      <textarea id="ftFinalDraft" data-ckeditor="1" style="min-height:240px" placeholder="Tulis atau poles esai Task 2 utuh Anda di sini (minimal 250 kata, ideal 250–300 kata)...">${esc(st.finalEssayDraft)}</textarea>
       <div class="row-between" style="margin-top:10px;flex-wrap:wrap;gap:8px">
         <span class="pill ${wcStatus}" id="ftFinalWc">${wc} kata · Target ideal 250–300 kata</span>
         <div class="row" style="gap:8px;flex-wrap:wrap">
@@ -1585,8 +1586,9 @@ export function createFastTrackModule({ container, getTopics = () => [], onBack 
     }
   }
 
-  function render() {
+  async function render() {
     if (!container) return;
+    await destroyEditorsIn(container);
     let body = '';
     if (st.subTab === 'guide') {
       body = renderGuideHtml();
@@ -1615,6 +1617,28 @@ export function createFastTrackModule({ container, getTopics = () => [], onBack 
     container.innerHTML = topNavHtml() + body;
     syncResponsiveMenus(container);
     bindEvents();
+    mountCKEditorsIn(container, (ta, plain) => {
+      if (ta.id === 'ftBrainStance') st.brainStance = plain;
+      else if (ta.id === 'ftBrain1') st.brainBody1 = plain;
+      else if (ta.id === 'ftBrain2') st.brainBody2 = plain;
+      else if (ta.id === 'ftBrainConcl') st.brainConclusion = plain;
+      else if (ta.id === 'ftImIntro') {
+        st.imIntro = plain;
+        const p = container.querySelector('#ftLivePreview');
+        if (p) p.outerHTML = renderImitativePreviewHtml(curPair());
+      } else if (ta.id === 'ftImConcl') {
+        st.imConclusion = plain;
+        const p = container.querySelector('#ftLivePreview');
+        if (p) p.outerHTML = renderImitativePreviewHtml(curPair());
+      } else if (ta.id === 'ftFinalDraft') {
+        st.finalEssayDraft = plain;
+        const wcEl = container.querySelector('#ftFinalWc');
+        if (wcEl) {
+          const n = plain.trim().split(/\s+/).filter(Boolean).length;
+          wcEl.textContent = `${n} kata · Target ideal 250–300 kata`;
+        }
+      }
+    });
   }
 
   return {

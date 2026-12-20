@@ -417,6 +417,7 @@ code { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monos
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+
 @media (max-width: 640px) {
   .gm-filter-panel { grid-template-columns: 1fr; }
 }
@@ -890,6 +891,46 @@ button.p .spinner, button.danger .spinner { border-color: rgba(255, 255, 255, .3
   border: 1px solid var(--b-soft);
   font-size: 13px;
 }
+
+.badge-warn {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--warn);
+  background: rgba(227, 116, 0, .14);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.badge-bad {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--bad);
+  background: rgba(217, 48, 37, .12);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* CKEditor 5 theme integration */
+.ck.ck-editor { width: 100%; }
+.ck.ck-toolbar {
+  background: var(--c2) !important;
+  border-color: var(--b) !important;
+  border-radius: 8px 8px 0 0 !important;
+}
+.ck.ck-editor__main > .ck-editor__editable {
+  background: var(--c) !important;
+  color: var(--t) !important;
+  border-color: var(--b) !important;
+  border-radius: 0 0 8px 8px !important;
+  min-height: 120px;
+  font: inherit;
+  line-height: 1.6;
+}
+.ck.ck-editor__main > .ck-editor__editable.ck-focused {
+  border-color: var(--p) !important;
+  box-shadow: 0 0 0 2px var(--p-soft) !important;
+}
+.ck.ck-button, .ck.ck-button .ck-button__label { color: var(--t) !important; }
+.ck.ck-button:hover { background: var(--p-soft) !important; }
 
 @media (max-width: 640px) {
   .form-grid, .timers, .rpt-cols, .hist-stats, .pr-stepper, .ft-grid-2, .ft-grid-3, .ft-compare-grid { grid-template-columns: 1fr; }

@@ -41,6 +41,24 @@ function buildPracticeBrainstormPrompt({ type, part, question, topic, targetBand
     ? '\nCRITICAL: Inspect the attached Task 1 chart/diagram image carefully and base ALL observations, trend suggestions, data groupings, and response options strictly on the attached image.'
     : '';
 
+  const isTask2 = type === 'writing' && part === 'Task 2';
+  const bandLabel = targetBand || '7.5';
+  const task2ExtraRules = isTask2
+    ? `
+- Because this is Writing Task 2, ALSO include "observation_checks": an array of EXACTLY 4 objects evaluating the student's Initial Observation (if any field was left blank, mark status "bad" and show the expected answer):
+  1) "1. Tema & Bridging" (Theme: Opinion / Notion / Phenomenon / Problem + exact bridging phrases from the prompt)
+  2) "2. Organizing Words & Restricting Terms" (True core subject+predicate vs modifiers/limits)
+  3) "3. Type of Prompt" (Ideas Task / Evaluation Task / Ideas-Evaluation / Evaluation-Ideas + exact subtype)
+  4) "4. Point of View (POV)" (One Person's / Two People's / Three People's POV + Whose POV)
+  Each object: {"aspect":"","status":"ok|warn|bad","user_answer":"","expected":"","feedback":""}.
+- ALSO include "imitative_exercise": a Band ${bandLabel} Imitative Writing adaptation exercise on this exact topic ("${topic || 'General'}") where a Model Essay with a DIFFERENT prompt type or POV is adapted to match the target question's 4 aspects, keeping "body1_core" (with "{{B1_MID}}" placeholder before the 2nd idea) and "body2_core" unchanged:
+  {"target_band":"${bandLabel}","model_question":"","model_intro":"","model_body1_open":"","model_body1_mid":"","model_body2_open":"","model_conclusion":"","body1_core":"... {{B1_MID}} ...","body2_core":"...","reference":{"intro":"","body1_open":"","body1_mid":"","body2_open":"","conclusion":"","notes":[""]}}.`
+    : '';
+
+  const task2JsonFields = isTask2
+    ? `,"observation_checks":[{"aspect":"","status":"ok","user_answer":"","expected":"","feedback":""}],"imitative_exercise":{"target_band":"${bandLabel}","model_question":"","model_intro":"","model_body1_open":"","model_body1_mid":"","model_body2_open":"","model_conclusion":"","body1_core":"","body2_core":"","reference":{"intro":"","body1_open":"","body1_mid":"","body2_open":"","conclusion":"","notes":[""]}}`
+    : '';
+
   return `You are an elite Band 8.5+ IELTS ${type === 'writing' ? 'Writing' : 'Speaking'} Coach guiding a student step-by-step in ENGLISH-ONLY GUIDED PRACTICE MODE.
 Task: ${type} - ${part} | Topic: ${topic || 'General'}
 ${buildTargetGuidance(targetBand)}
@@ -56,18 +74,18 @@ Student's Brainstorming Input:
 IMPORTANT PEDAGOGICAL RULES:
 - DO NOT write a complete finished essay or full ready-made speech yet! Teach the student how to think, plan, and structure first so they build their own answer in the next step.
 - Evaluate the student's brainstorming honestly against ${targetBand ? `Band ${targetBand}` : 'Band 7.5+'}.${
-    type === 'writing' && part === 'Task 2'
-      ? ' If the student provided Initial Observation (Theme & Bridging, Organizing Words & Restricting Terms, Type of Prompt, POV), explicitly verify whether each of the 4 aspects is accurate and point out any misread Theme, Bridging, OW/RT, Prompt Type, or POV in "brainstorm_feedback".'
+    isTask2
+      ? ' Explicitly verify whether each of the 4 Initial Observation aspects (Tema & Bridging, OW & RT, Type of Prompt, POV) is accurate.'
       : ''
   }
 - Give rich, concrete, above-average ideas ("elevated_ideas"): point out compelling angles, hidden data contrasts/groupings (for Task 1), nuanced arguments/real-world mechanisms (for Task 2 / Speaking Part 3), or vivid sensory details (for Speaking Part 2) that push an answer above average.
 - Give 3 distinct "response_options" the student can choose from (each with a clear strategy/angle, why it scores well, and 2-3 bullet points — NOT full paragraphs).
 - Give "framework": teach what EVERY section must accomplish ("what_to_do"), what traps to avoid ("avoid_mistakes"), 2-3 sentence structure formulas ("sentence_formulas"), and 2-3 useful starter phrases ("starter_phrases").
 - Give "grammar_formulas": 4-6 practical "word X + word Y" grammar/collocation rules tailored to this exact task (e.g., "account for + %", "despite + Noun / V-ing", "contribute to + Noun / V-ing", "tend to + V1", "There was a [adj] surge in + [noun]").
-- Give "key_collocations": 5-7 Band 7.5+ collocations & academic/natural phrases for this topic.
+- Give "key_collocations": 5-7 Band 7.5+ collocations & academic/natural phrases for this topic.${task2ExtraRules}
 
 Reply with ONLY valid JSON, no markdown:
-{"brainstorm_feedback":"","elevated_ideas":[""],"response_options":[{"id":"opt1","label":"","angle_summary":"","why_high_band":"","key_points":[""]}],"framework":[{"key":"","title":"","what_to_do":"","avoid_mistakes":"","sentence_formulas":[""],"starter_phrases":[""]}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"key_collocations":[{"collocation":"","meaning_and_usage":"","example":""}]}
+{"brainstorm_feedback":"","elevated_ideas":[""],"response_options":[{"id":"opt1","label":"","angle_summary":"","why_high_band":"","key_points":[""]}],"framework":[{"key":"","title":"","what_to_do":"","avoid_mistakes":"","sentence_formulas":[""],"starter_phrases":[""]}],"grammar_formulas":[{"pattern":"","rule":"","example":"","avoid":""}],"key_collocations":[{"collocation":"","meaning_and_usage":"","example":""}]${task2JsonFields}}
 CRITICAL LANGUAGE RULE: Write ALL coaching feedback, explanations, rules, warnings, and option descriptions in natural, clear ${lang}; keep English IELTS phrases ("sentence_formulas", "starter_phrases", "pattern", "example", "avoid", "collocation") in natural English.`;
 }
 

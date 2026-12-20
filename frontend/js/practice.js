@@ -4,6 +4,7 @@ import { convertRecordedChunks, playBtnHtml, speakExaminer } from './audio.js';
 import { renderTask1Visual } from './charts.js';
 import { renderFormulasTable, renderReviewCard } from './report.js';
 import { cropImageByBox, focusBtnHtml, icon, isFocusMode, loadingCardHtml, renderBandOptions, setFocusMode, showTestExitModal, spinnerHtml } from './ui.js';
+import { destroyEditorsIn, mountCKEditorsIn, setEditorValue } from './editor.js';
 
 export function createPracticeController({
   type,
@@ -44,6 +45,16 @@ export function createPracticeController({
     obsRt: '',
     obsPromptType: '',
     obsPov: '',
+    imIntro: '',
+    imBody1Open: '',
+    imBody1Mid: '',
+    imBody2Open: '',
+    imConclusion: '',
+    imShowModel: true,
+    imShowRef: false,
+    imReview: null,
+    imBusy: false,
+    imError: '',
     planData: null,
     selectedOptionId: '',
     sections: [],
@@ -83,6 +94,16 @@ export function createPracticeController({
     st.obsRt = '';
     st.obsPromptType = '';
     st.obsPov = '';
+    st.imIntro = '';
+    st.imBody1Open = '';
+    st.imBody1Mid = '';
+    st.imBody2Open = '';
+    st.imConclusion = '';
+    st.imShowModel = true;
+    st.imShowRef = false;
+    st.imReview = null;
+    st.imBusy = false;
+    st.imError = '';
     st.planData = null;
     st.selectedOptionId = '';
     st.sections = [];
@@ -129,17 +150,31 @@ export function createPracticeController({
     </div>`;
   }
 
+  function isTask2Flow() {
+    return isWriting && st.part === 'Task 2';
+  }
+
   function stepperHtml() {
-    const steps = [
-      { n: 1, label: '1. Brainstorming' },
-      { n: 2, label: '2. Feedback & Framework' },
-      { n: 3, label: '3. Build Answer' },
-      { n: 4, label: '4. Review & Reading' },
-    ];
-    return `<div class="pr-stepper no-print">${steps
+    const isT2 = isTask2Flow();
+    const finalN = isT2 ? 5 : 4;
+    const steps = isT2
+      ? [
+          { n: 1, label: '1. Brainstorming' },
+          { n: 2, label: '2. Feedback & Framework' },
+          { n: 3, label: '3. Imitative Writing' },
+          { n: 4, label: '4. Build & Rewrite' },
+          { n: 5, label: '5. Review & Reading' },
+        ]
+      : [
+          { n: 1, label: '1. Brainstorming' },
+          { n: 2, label: '2. Feedback & Framework' },
+          { n: 3, label: '3. Build Answer' },
+          { n: 4, label: '4. Review & Reading' },
+        ];
+    return `<div class="pr-stepper no-print" style="grid-template-columns:repeat(${steps.length},1fr)">${steps
       .map((s) => {
         const cls = st.step === s.n ? 'on' : st.step > s.n ? 'done' : '';
-        const clickable = s.n <= st.step && st.step < 4 ? `data-pr-step="${s.n}"` : '';
+        const clickable = s.n <= st.step && st.step < finalN ? `data-pr-step="${s.n}"` : '';
         return `<button type="button" class="pr-step ${cls}" ${clickable} ${clickable ? '' : 'disabled'}>${esc(s.label)}</button>`;
       })
       .join('')}</div>`;
@@ -327,15 +362,40 @@ export function createPracticeController({
           : 'Jot down bullet points, reasons, stories, or key vocabulary you plan to use when answering this prompt.'
       }</p>
       ${task2ObsBlock}
-      <textarea id="prBrainstorm_${type}" placeholder="Type your brainstorming notes in English here (bullet points or rough ideas)...">${esc(st.brainstorm)}</textarea>
+      <textarea id="prBrainstorm_${type}" ${isWriting ? 'data-ckeditor="1"' : ''} placeholder="Type your brainstorming notes in English here (bullet points or rough ideas)...">${esc(st.brainstorm)}</textarea>
       <div class="row" style="margin-top:12px">
         <button type="button" class="p" data-pr-action="analyze_brainstorm" ${st.busy ? 'disabled' : ''}>${st.busy ? `${spinnerHtml('spinner-sm')} Analyzing...` : `Analyze Brainstorming &amp; Get Coaching ${icon('arrow-right', 15)}`}</button>
       </div>
     </div>`;
   }
 
+  function observationChecksHtml(checks = []) {
+    if (!Array.isArray(checks) || !checks.length) return '';
+    const rows = checks
+      .map((c) => {
+        const status = c.status === 'ok' ? 'ok' : c.status === 'warn' ? 'warn' : 'bad';
+        const badgeCls = status === 'ok' ? 'badge-ok' : status === 'warn' ? 'badge-warn' : 'badge-bad';
+        const badgeTxt = status === 'ok' ? '✓ Benar' : status === 'warn' ? '! Perlu Perbaikan' : '✗ Salah';
+        return `<div class="ft-check-row ${status}">
+          <div class="row-between" style="gap:8px">
+            <b>${esc(c.aspect)}</b>
+            <span class="${badgeCls}">${badgeTxt}</span>
+          </div>
+          <div class="m" style="margin-top:4px"><b>Jawaban Anda:</b> ${esc(c.user_answer || '(kosong)')}</div>
+          ${status !== 'ok' && c.expected ? `<div style="margin-top:2px"><b>Seharusnya:</b> ${esc(c.expected)}</div>` : ''}
+          ${c.feedback ? `<div class="m" style="margin-top:3px">${esc(c.feedback)}</div>` : ''}
+        </div>`;
+      })
+      .join('');
+    return `<div class="rpt-sec">
+      <h3>Verifikasi Initial Observation (4 Aspek Soal Task 2)</h3>
+      <div class="ft-checks-grid">${rows}</div>
+    </div>`;
+  }
+
   function step2Html() {
     const d = st.planData || {};
+    const obsHtml = observationChecksHtml(d.observation_checks);
     const elevatedHtml = (d.elevated_ideas || []).map((x) => `<li>${esc(x)}</li>`).join('');
     const optsHtml = (d.response_options || [])
       .map((opt) => {
@@ -372,6 +432,7 @@ export function createPracticeController({
     return `${promptBlockHtml()}
     <div class="card">
       <h3 class="card-title">Step 2 — Coach Feedback, Strategy Options, Framework &amp; Formulas</h3>
+      ${obsHtml}
       <div class="coach-box">${esc(d.brainstorm_feedback || '')}</div>
       ${elevatedHtml ? `<div class="rpt-sec"><h3>Above-Average Ideas &amp; Angles</h3><ul class="rpt-list">${elevatedHtml}</ul></div>` : ''}
       <div class="rpt-sec">
@@ -386,8 +447,145 @@ export function createPracticeController({
       ${collRows ? `<div class="rpt-sec"><h3>Key Collocations &amp; Academic Vocabulary</h3><table class="rpt-tbl"><thead><tr><th>Collocation</th><th>Meaning &amp; Usage</th><th>Example</th></tr></thead><tbody>${collRows}</tbody></table></div>` : ''}
       <div class="row-between" style="margin-top:16px">
         <button type="button" class="ghost" data-pr-step="1">${icon('arrow-left', 15)} Edit Brainstorming</button>
-        <button type="button" class="p" data-pr-action="go_step3">Proceed to Section-by-Section Builder ${icon('arrow-right', 15)}</button>
+        <button type="button" class="p" data-pr-action="go_step3">${
+          isTask2Flow()
+            ? `Proceed to Imitative Writing (Band ${esc(st.targetBand || d.imitative_exercise?.target_band || '7.5')})`
+            : 'Proceed to Section-by-Section Builder'
+        } ${icon('arrow-right', 15)}</button>
       </div>
+    </div>`;
+  }
+
+  function renderImitativePreviewHtml(im) {
+    if (!im) return '';
+    const parts = String(im.body1_core || '').split('{{B1_MID}}');
+    const intro = st.imIntro.trim() || '[Edit Introduction di atas]';
+    const b1o = st.imBody1Open.trim() || '[Body 1 Opening / RV]';
+    const b1m = st.imBody1Mid.trim() || '[Mid Connector / RV]';
+    const b2o = st.imBody2Open.trim() || '[Body 2 Opening / RV / Eval]';
+    const concl = st.imConclusion.trim() || '[Edit Evaluation / Conclusion di atas]';
+    return `<div id="prImPreview" class="ft-essay-preview">
+      <p><mark class="ft-hl-intro">${esc(intro)}</mark></p>
+      <p><mark class="ft-hl-coll">${esc(b1o)}</mark> ${esc(parts[0] || '')} <mark class="ft-hl-coll">${esc(b1m)}</mark> ${esc(parts[1] || '')}</p>
+      <p><mark class="ft-hl-coll">${esc(b2o)}</mark> ${esc(im.body2_core || '')}</p>
+      <p><mark class="ft-hl-eval">${esc(concl)}</mark></p>
+    </div>`;
+  }
+
+  function stepImitativeHtml() {
+    const d = st.planData || {};
+    const im = d.imitative_exercise;
+    if (!im) {
+      return `${promptBlockHtml()}<div class="card">
+        <p class="m">Latihan Imitative Writing belum tersedia untuk sesi ini. Anda dapat langsung melanjutkan ke penulisan per bagian.</p>
+        <button type="button" class="p" data-pr-step="4">Lanjut ke Build &amp; Rewrite ${icon('arrow-right', 15)}</button>
+      </div>`;
+    }
+    const bandLbl = st.targetBand || im.target_band || '7.5';
+    const parts = String(im.body1_core || '').split('{{B1_MID}}');
+    const ref = im.reference || {};
+
+    const modelBlock = st.imShowModel
+      ? `<div class="ft-model-essay">
+          <div class="row-between" style="margin-bottom:6px">
+            <b>Model Essay (Target Band ${esc(bandLbl)})</b>
+            <span class="pill">Core Body 1 &amp; 2 Tetap Sama</span>
+          </div>
+          ${im.model_question ? `<div class="m" style="margin-bottom:8px"><b>Soal Model:</b> ${esc(im.model_question)}</div>` : ''}
+          <p><mark class="ft-hl-intro">${esc(im.model_intro || '')}</mark></p>
+          <p><mark class="ft-hl-coll">${esc(im.model_body1_open || '')}</mark> ${esc(parts[0] || '')} <mark class="ft-hl-coll">${esc(im.model_body1_mid || '')}</mark> ${esc(parts[1] || '')}</p>
+          <p><mark class="ft-hl-coll">${esc(im.model_body2_open || '')}</mark> ${esc(im.body2_core || '')}</p>
+          <p><mark class="ft-hl-eval">${esc(im.model_conclusion || '')}</mark></p>
+        </div>`
+      : '';
+
+    const refBlock = st.imShowRef
+      ? `<div class="card">
+          <h3 class="card-title">Referensi Adaptasi (Target Band ${esc(bandLbl)})</h3>
+          <div class="ft-essay-preview" style="margin-top:8px">
+            <p><mark class="ft-hl-intro">${esc(ref.intro || '')}</mark></p>
+            <p><mark class="ft-hl-coll">${esc(ref.body1_open || '')}</mark> ${esc(parts[0] || '')} <mark class="ft-hl-coll">${esc(ref.body1_mid || '')}</mark> ${esc(parts[1] || '')}</p>
+            <p><mark class="ft-hl-coll">${esc(ref.body2_open || '')}</mark> ${esc(im.body2_core || '')}</p>
+            <p><mark class="ft-hl-eval">${esc(ref.conclusion || '')}</mark></p>
+          </div>
+          ${Array.isArray(ref.notes) && ref.notes.length ? `<ul class="ft-notes-list">${ref.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+        </div>`
+      : '';
+
+    let aiImHtml = '';
+    if (st.imReview) {
+      const rv = st.imReview;
+      const checks = (rv.aspectChecks || [])
+        .map(
+          (c) => `<div class="ft-check-row ${esc(c.status || 'ok')}">
+            <b>${c.status === 'ok' ? '✓' : c.status === 'warn' ? '!' : '✗'} ${esc(c.aspect)}</b>
+            <span>${esc(c.comment)}</span>
+          </div>`
+        )
+        .join('');
+      aiImHtml = `<div class="card">
+        <div class="row-between" style="margin-bottom:8px">
+          <h3 class="card-title">Hasil Cek Imitative Writing (Target Band ${esc(bandLbl)})</h3>
+          <span class="pill">${icon('award', 14)} Skor ${esc(rv.overallScore)}/100</span>
+        </div>
+        <p style="margin:0 0 8px">${esc(rv.verdict || '')}</p>
+        <div class="ft-checks-grid">${checks}</div>
+      </div>`;
+    }
+
+    return `${promptBlockHtml()}
+    <div class="card">
+      <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
+        <div>
+          <h3 class="card-title">Step 3 — Imitative Writing (Target Band ${esc(bandLbl)})</h3>
+          <p class="m" style="margin:0">Adaptasikan Model Essay ke soal Anda: <b>yang diubah HANYA <mark class="ft-hl-intro">Introduction</mark>, <mark class="ft-hl-coll">Collocation / RV / BR</mark>, dan <mark class="ft-hl-eval">Evaluation / Conclusion</mark></b>.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="ghost" data-pr-step="2">${icon('arrow-left', 14)} Back to Framework</button>
+          <button type="button" id="prImToggleModel" class="ghost">${st.imShowModel ? 'Hide' : 'Show'} Model</button>
+        </div>
+      </div>
+      ${modelBlock}
+    </div>
+
+    <div class="card">
+      <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <h3 class="card-title">Editor Adaptasi (CKEditor)</h3>
+        <div class="row">
+          <button type="button" id="prImFillRef" class="ghost">${icon('lightbulb', 13)} Isi Contoh Referensi</button>
+          <button type="button" id="prImToggleRef" class="ghost">${icon('check', 13)} ${st.imShowRef ? 'Tutup' : 'Lihat'} Referensi</button>
+        </div>
+      </div>
+      <div class="ft-slot intro">
+        <label>1. Introduction (Tema + OW/RT + Thesis Statement sesuai soal target)</label>
+        <textarea id="prImIntro" data-ckeditor="1" placeholder="Tulis adaptasi Introduction di sini...">${esc(st.imIntro)}</textarea>
+      </div>
+      <div class="ft-slot coll">
+        <label>2. Collocation / Reporting View / Bridging (Body 1 &amp; Body 2)</label>
+        <input id="prImB1Open" type="text" value="${esc(st.imBody1Open)}" placeholder="Body 1 Opening / RV (e.g. On the one hand, proponents argue that)..." style="margin-bottom:6px">
+        <div class="ft-locked-text">${esc(parts[0] || '')}</div>
+        <input id="prImB1Mid" type="text" value="${esc(st.imBody1Mid)}" placeholder="Mid Connector / RV (e.g. Moreover, it might be said that)..." style="margin:8px 0 6px">
+        <div class="ft-locked-text">${esc(parts[1] || '')}</div>
+        <input id="prImB2Open" type="text" value="${esc(st.imBody2Open)}" placeholder="Body 2 Opening / RV / Eval (e.g. Conversely, opponents contend that)..." style="margin:8px 0 6px">
+        <div class="ft-locked-text">${esc(im.body2_core || '')}</div>
+      </div>
+      <div class="ft-slot eval">
+        <label>3. Evaluation / Conclusion (Impersonal Style + Stance)</label>
+        <textarea id="prImConcl" data-ckeditor="1" placeholder="Tulis adaptasi Evaluation / Conclusion di sini...">${esc(st.imConclusion)}</textarea>
+      </div>
+      ${st.imError ? `<div class="del" style="margin-top:8px">${esc(st.imError)}</div>` : ''}
+      <div class="row-between" style="margin-top:12px;flex-wrap:wrap;gap:8px">
+        <button type="button" id="prImCheckBtn" class="ghost" ${st.imBusy ? 'disabled' : ''}>${st.imBusy ? spinnerHtml('spinner-sm') : icon('sparkles', 14)} Cek Imitative Writing</button>
+        <button type="button" class="p" data-pr-step="4">Lanjut Step 4: Build &amp; Rewrite Section by Section ${icon('arrow-right', 15)}</button>
+      </div>
+    </div>
+
+    ${aiImHtml}
+    ${refBlock}
+
+    <div class="card">
+      <h3 class="card-title">Live Preview Imitative Writing</h3>
+      ${renderImitativePreviewHtml(im)}
     </div>`;
   }
 
@@ -435,7 +633,7 @@ export function createPracticeController({
           </div>
           <p class="m" style="margin:6px 0">${esc(s.what_to_do)}</p>
           ${formulas ? `<details class="pr-hint"><summary>View Sentence Formulas &amp; Starters</summary><ul class="rpt-list">${formulas}</ul></details>` : ''}
-          <textarea data-pr-draft="${esc(s.key)}" style="min-height:115px;margin-top:8px" placeholder="${isWriting ? `Write your ${s.title} in English here...` : `Draft or outline your spoken response for ${s.title} in English...`}">${esc(s.draft)}</textarea>
+          <textarea data-pr-draft="${esc(s.key)}" ${isWriting ? 'data-ckeditor="1"' : ''} style="min-height:115px;margin-top:8px" placeholder="${isWriting ? `Write your ${s.title} in English here...` : `Draft or outline your spoken response for ${s.title} in English...`}">${esc(s.draft)}</textarea>
           ${recHtml}
           <div class="row" style="margin-top:10px">
             <button type="button" data-pr-check="${esc(s.key)}" ${st.busy ? 'disabled' : ''}>Check This Section</button>
@@ -451,10 +649,13 @@ export function createPracticeController({
     <div class="card">
       <div class="row-between">
         <div>
-          <h3 class="card-title">Step 3 — Build Your Answer Section by Section</h3>
+          <h3 class="card-title">Step ${isTask2Flow() ? '4' : '3'} — Build &amp; Rewrite Your Answer Section by Section</h3>
           ${chosenLabel ? `<div class="m">Selected strategy: <b>${esc(chosenLabel)}</b></div>` : ''}
         </div>
-        <button type="button" class="ghost" data-pr-step="2">${icon('arrow-left', 15)} Review Framework &amp; Formulas</button>
+        <div class="row">
+          ${isTask2Flow() ? `<button type="button" class="ghost" data-pr-step="3">${icon('arrow-left', 15)} Back to Imitative</button>` : ''}
+          <button type="button" class="ghost" data-pr-step="2">${icon('arrow-left', 15)} Review Framework &amp; Formulas</button>
+        </div>
       </div>
       ${overallBox}
     </div>
@@ -481,14 +682,15 @@ export function createPracticeController({
     });
     return `${reportHtml}
     <div class="row no-print" style="margin-top:12px">
-      <button type="button" class="p" data-pr-step="3">${icon('arrow-left', 15)} Back to Revise Sections</button>
+      <button type="button" class="p" data-pr-step="${isTask2Flow() ? '4' : '3'}">${icon('arrow-left', 15)} Back to Revise Sections</button>
       <button type="button" data-pr-action="new_prompt">${icon('rotate-ccw', 14)} Practice New Prompt</button>
       <button type="button" data-pr-action="print">${icon('printer', 14)} Print / Save PDF</button>
     </div>`;
   }
 
-  function render() {
+  async function render() {
     if (!container) return;
+    await destroyEditorsIn(container);
     const statusBar = st.busy
       ? loadingCardHtml('Your IELTS Coach is analyzing your input...', 'Checking structure, Target Band accuracy, collocations & grammar formulas.')
       : st.error
@@ -499,11 +701,27 @@ export function createPracticeController({
     if (st.step === 0) body = setupCardHtml();
     else if (st.step === 1) body = setupCardHtml() + stepperHtml() + step1Html();
     else if (st.step === 2) body = stepperHtml() + step2Html();
-    else if (st.step === 3) body = stepperHtml() + step3Html();
-    else if (st.step === 4) body = stepperHtml() + step4Html();
+    else if (st.step === 3) body = stepperHtml() + (isTask2Flow() ? stepImitativeHtml() : step3Html());
+    else if (st.step === 4) body = stepperHtml() + (isTask2Flow() ? step3Html() : step4Html());
+    else if (st.step === 5) body = stepperHtml() + step4Html();
 
     container.innerHTML = statusBar + body;
     bindEvents();
+    mountCKEditorsIn(container, (ta, plain) => {
+      if (ta.id === `prBrainstorm_${type}`) st.brainstorm = plain;
+      else if (ta.id === 'prImIntro') {
+        st.imIntro = plain;
+        const p = container.querySelector('#prImPreview');
+        if (p) p.outerHTML = renderImitativePreviewHtml(st.planData?.imitative_exercise);
+      } else if (ta.id === 'prImConcl') {
+        st.imConclusion = plain;
+        const p = container.querySelector('#prImPreview');
+        if (p) p.outerHTML = renderImitativePreviewHtml(st.planData?.imitative_exercise);
+      } else if (ta.dataset.prDraft) {
+        const target = st.sections.find((s) => s.key === ta.dataset.prDraft);
+        if (target) target.draft = plain;
+      }
+    });
   }
 
   function syncDraftsFromDom() {
@@ -525,6 +743,16 @@ export function createPracticeController({
     if (ptEl) st.obsPromptType = ptEl.value;
     const pvEl = container.querySelector('#prObsPov');
     if (pvEl) st.obsPov = pvEl.value;
+    const imIntroEl = container.querySelector('#prImIntro');
+    if (imIntroEl) st.imIntro = imIntroEl.value;
+    const imB1OEl = container.querySelector('#prImB1Open');
+    if (imB1OEl) st.imBody1Open = imB1OEl.value;
+    const imB1MEl = container.querySelector('#prImB1Mid');
+    if (imB1MEl) st.imBody1Mid = imB1MEl.value;
+    const imB2OEl = container.querySelector('#prImB2Open');
+    if (imB2OEl) st.imBody2Open = imB2OEl.value;
+    const imConclEl = container.querySelector('#prImConcl');
+    if (imConclEl) st.imConclusion = imConclEl.value;
   }
 
   async function generatePrompt(useLocal = false) {
@@ -700,7 +928,7 @@ export function createPracticeController({
         imageMimeType: st.imageMimeType || undefined,
       });
       st.finalReport = res;
-      st.step = 4;
+      st.step = isTask2Flow() ? 5 : 4;
       setFocusMode(false);
     } catch (e) {
       st.error = `Failed to finalize practice: ${e.message}`;
@@ -800,10 +1028,13 @@ export function createPracticeController({
 
   function hasUnsavedWork() {
     syncDraftsFromDom();
+    const maxEditStep = isTask2Flow() ? 4 : 3;
     return (
       st.step >= 1 &&
-      st.step <= 3 &&
-      (Boolean(st.brainstorm.trim()) || st.sections.some((s) => Boolean(s.draft.trim() || s.audioBase64)))
+      st.step <= maxEditStep &&
+      (Boolean(st.brainstorm.trim()) ||
+        Boolean(st.imIntro.trim() || st.imConclusion.trim()) ||
+        st.sections.some((s) => Boolean(s.draft.trim() || s.audioBase64)))
     );
   }
 
@@ -962,6 +1193,99 @@ export function createPracticeController({
         else if (act === 'print') window.print();
       };
     });
+
+    const imToggleModel = container.querySelector('#prImToggleModel');
+    if (imToggleModel) {
+      imToggleModel.onclick = () => {
+        syncDraftsFromDom();
+        st.imShowModel = !st.imShowModel;
+        render();
+      };
+    }
+    const imToggleRef = container.querySelector('#prImToggleRef');
+    if (imToggleRef) {
+      imToggleRef.onclick = () => {
+        syncDraftsFromDom();
+        st.imShowRef = !st.imShowRef;
+        render();
+      };
+    }
+    const imFillRef = container.querySelector('#prImFillRef');
+    if (imFillRef) {
+      imFillRef.onclick = () => {
+        const ref = st.planData?.imitative_exercise?.reference || {};
+        st.imIntro = ref.intro || '';
+        st.imBody1Open = ref.body1_open || '';
+        st.imBody1Mid = ref.body1_mid || '';
+        st.imBody2Open = ref.body2_open || '';
+        st.imConclusion = ref.conclusion || '';
+        setEditorValue(container.querySelector('#prImIntro'), st.imIntro);
+        setEditorValue(container.querySelector('#prImConcl'), st.imConclusion);
+        render();
+      };
+    }
+    const bindImInput = (sel, key) => {
+      const el = container.querySelector(sel);
+      if (!el) return;
+      el.oninput = () => {
+        st[key] = el.value;
+        const p = container.querySelector('#prImPreview');
+        if (p) p.outerHTML = renderImitativePreviewHtml(st.planData?.imitative_exercise);
+      };
+    };
+    bindImInput('#prImB1Open', 'imBody1Open');
+    bindImInput('#prImB1Mid', 'imBody1Mid');
+    bindImInput('#prImB2Open', 'imBody2Open');
+
+    const imCheckBtn = container.querySelector('#prImCheckBtn');
+    if (imCheckBtn) {
+      imCheckBtn.onclick = async () => {
+        syncDraftsFromDom();
+        const im = st.planData?.imitative_exercise;
+        if (!im) return;
+        st.imBusy = true;
+        st.imError = '';
+        st.imReview = null;
+        render();
+        try {
+          const obs = st.planData?.observation_checks || [];
+          const findExp = (idx) => obs[idx]?.expected || '';
+          const pairObj = {
+            targetQuestion: st.question,
+            targetAspects: {
+              theme: findExp(0),
+              owRt: findExp(1),
+              promptType: findExp(2),
+              pov: findExp(3),
+            },
+            reference: {
+              intro: im.reference?.intro || '',
+              body1Open: im.reference?.body1_open || '',
+              body1Mid: im.reference?.body1_mid || '',
+              body2Open: im.reference?.body2_open || '',
+              conclusion: im.reference?.conclusion || '',
+            },
+          };
+          const res = await api.fastTrackImitate({
+            action: 'review',
+            pair: pairObj,
+            attempt: {
+              intro: st.imIntro,
+              body1Open: st.imBody1Open,
+              body1Mid: st.imBody1Mid,
+              body2Open: st.imBody2Open,
+              conclusion: st.imConclusion,
+            },
+          });
+          st.imReview = res;
+        } catch (e) {
+          st.imError = `Gagal memeriksa Imitative Writing: ${e.message}`;
+        } finally {
+          st.imBusy = false;
+          render();
+        }
+      };
+    }
   }
 
   return {
