@@ -459,15 +459,15 @@ export function createPracticeController({
   function renderImitativePreviewHtml(im) {
     if (!im) return '';
     const parts = String(im.body1_core || '').split('{{B1_MID}}');
-    const intro = st.imIntro.trim() || '[Edit Introduction di atas]';
-    const b1o = st.imBody1Open.trim() || '[Body 1 Opening / RV]';
-    const b1m = st.imBody1Mid.trim() || '[Mid Connector / RV]';
-    const b2o = st.imBody2Open.trim() || '[Body 2 Opening / RV / Eval]';
-    const concl = st.imConclusion.trim() || '[Edit Evaluation / Conclusion di atas]';
+    const b1OpenPreview = st.imBody1Open.trim() || '[Isi Opening / RV Body 1]';
+    const b1MidPreview = st.imBody1Mid.trim() || '[Isi Mid Connector / RV]';
+    const b2OpenPreview = st.imBody2Open.trim() || '[Isi Opening / RV / Eval Body 2]';
+    const intro = st.imIntro.trim() || '[Isi Introduction di atas]';
+    const concl = st.imConclusion.trim() || '[Isi Evaluation / Conclusion di atas]';
     return `<div id="prImPreview" class="ft-essay-preview">
       <p><mark class="ft-hl-intro">${esc(intro)}</mark></p>
-      <p><mark class="ft-hl-coll">${esc(b1o)}</mark> ${esc(parts[0] || '')} <mark class="ft-hl-coll">${esc(b1m)}</mark> ${esc(parts[1] || '')}</p>
-      <p><mark class="ft-hl-coll">${esc(b2o)}</mark> ${esc(im.body2_core || '')}</p>
+      <p><mark class="ft-hl-coll">${esc(b1OpenPreview)}</mark> ${esc(parts[0] || '')} <mark class="ft-hl-coll">${esc(b1MidPreview)}</mark> ${esc(parts[1] || '')}</p>
+      <p><mark class="ft-hl-coll">${esc(b2OpenPreview)}</mark> ${esc(im.body2_core || '')}</p>
       <p><mark class="ft-hl-eval">${esc(concl)}</mark></p>
     </div>`;
   }
@@ -538,7 +538,7 @@ export function createPracticeController({
       <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px">
         <div>
           <h3 class="card-title">Step 3 — Imitative Writing (Target Band ${esc(bandLbl)})</h3>
-          <p class="m" style="margin:0">Adaptasikan Model Essay ke soal Anda: <b>yang diubah HANYA <mark class="ft-hl-intro">Introduction</mark>, <mark class="ft-hl-coll">Collocation / RV / BR</mark>, dan <mark class="ft-hl-eval">Evaluation / Conclusion</mark></b>.</p>
+          <p class="m" style="margin:0"><b>Cara Mengerjakan:</b> JANGAN menulis ulang isi Body 1 &amp; 2 (teks abu-abu di bawah sudah terkunci otomatis). Anda <b>HANYA mengganti 3 bagian</b> agar cocok dengan Tema, OW/RT, Prompt, dan POV soal Anda: <mark class="ft-hl-intro">1) Introduction</mark>, <mark class="ft-hl-coll">2) Frasa Pembuka/Penghubung (Collocation/RV/BR)</mark>, dan <mark class="ft-hl-eval">3) Evaluation/Conclusion</mark>.</p>
         </div>
         <div class="row">
           <button type="button" class="ghost" data-pr-step="2">${icon('arrow-left', 14)} Back to Framework</button>
@@ -558,15 +558,20 @@ export function createPracticeController({
       </div>
       <div class="ft-slot intro">
         <label>1. Introduction (Tema + OW/RT + Thesis Statement sesuai soal target)</label>
+        <div class="m" style="margin-bottom:6px">Tulis ulang Introduction saja (parafrase topik + thesis statement yang menjawab prompt soal Anda).</div>
         <textarea id="prImIntro" data-ckeditor="1" placeholder="Tulis adaptasi Introduction di sini...">${esc(st.imIntro)}</textarea>
       </div>
       <div class="ft-slot coll">
-        <label>2. Collocation / Reporting View / Bridging (Body 1 &amp; Body 2)</label>
-        <input id="prImB1Open" type="text" value="${esc(st.imBody1Open)}" placeholder="Body 1 Opening / RV (e.g. On the one hand, proponents argue that)..." style="margin-bottom:6px">
+        <label>2. Collocation / Reporting View / Bridging (Cukup isi frasa penghubung singkat sebelum teks abu-abu!)</label>
+        <div class="m" style="margin-bottom:6px">Ketik <b>frasa pembuka/penghubung saja</b> (4–12 kata) — jangan ketik ulang isi kalimat abu-abu di bawahnya.</div>
+        <input id="prImB1Open" type="text" value="${esc(st.imBody1Open)}" placeholder="Frasa pembuka Body 1 (e.g. On the one hand, proponents argue that)..." style="margin-bottom:4px">
+        <div class="m" style="font-size:12px;margin-bottom:4px">↳ Menyambung langsung ke teks terkunci:</div>
         <div class="ft-locked-text">${esc(parts[0] || '')}</div>
-        <input id="prImB1Mid" type="text" value="${esc(st.imBody1Mid)}" placeholder="Mid Connector / RV (e.g. Moreover, it might be said that)..." style="margin:8px 0 6px">
+        <input id="prImB1Mid" type="text" value="${esc(st.imBody1Mid)}" placeholder="Penghubung tengah Body 1 (e.g. Moreover, it might be said that)..." style="margin:10px 0 4px">
+        <div class="m" style="font-size:12px;margin-bottom:4px">↳ Menyambung langsung ke teks terkunci:</div>
         <div class="ft-locked-text">${esc(parts[1] || '')}</div>
-        <input id="prImB2Open" type="text" value="${esc(st.imBody2Open)}" placeholder="Body 2 Opening / RV / Eval (e.g. Conversely, opponents contend that)..." style="margin:8px 0 6px">
+        <input id="prImB2Open" type="text" value="${esc(st.imBody2Open)}" placeholder="Frasa pembuka Body 2 (e.g. Conversely, opponents contend that)..." style="margin:10px 0 4px">
+        <div class="m" style="font-size:12px;margin-bottom:4px">↳ Menyambung langsung ke teks terkunci:</div>
         <div class="ft-locked-text">${esc(im.body2_core || '')}</div>
       </div>
       <div class="ft-slot eval">

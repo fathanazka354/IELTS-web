@@ -51,8 +51,13 @@ function buildPracticeBrainstormPrompt({ type, part, question, topic, targetBand
   3) "3. Type of Prompt" (Ideas Task / Evaluation Task / Ideas-Evaluation / Evaluation-Ideas + exact subtype)
   4) "4. Point of View (POV)" (One Person's / Two People's / Three People's POV + Whose POV)
   Each object: {"aspect":"","status":"ok|warn|bad","user_answer":"","expected":"","feedback":""}.
-- ALSO include "imitative_exercise": a Band ${bandLabel} Imitative Writing adaptation exercise on this exact topic ("${topic || 'General'}") where a Model Essay with a DIFFERENT prompt type or POV is adapted to match the target question's 4 aspects, keeping "body1_core" (with "{{B1_MID}}" placeholder before the 2nd idea) and "body2_core" unchanged:
-  {"target_band":"${bandLabel}","model_question":"","model_intro":"","model_body1_open":"","model_body1_mid":"","model_body2_open":"","model_conclusion":"","body1_core":"... {{B1_MID}} ...","body2_core":"...","reference":{"intro":"","body1_open":"","body1_mid":"","body2_open":"","conclusion":"","notes":[""]}}.`
+- ALSO include "imitative_exercise": a Band ${bandLabel} Imitative Writing adaptation exercise on this exact topic ("${topic || 'General'}") where a Model Essay with a DIFFERENT prompt type or POV (e.g. if target is Agree/Disagree, make model Discussion or Outweigh; if target is Combination, make model Outweigh) is adapted to match the target question's 4 aspects.
+  CRITICAL ANTI-DUPLICATION RULES for "imitative_exercise":
+  * "model_body1_open", "model_body1_mid", and "model_body2_open" MUST be ONLY short 4-12 word framing/bridging/Reporting-View phrases (e.g. "On the one hand, proponents argue that", "Moreover, it might be said that", "On the other hand, opponents contend that"). NEVER put full paragraphs or "{{B1_MID}}" inside them!
+  * "body1_core" MUST start directly with the argument clause AFTER "model_body1_open" (lowercase first letter if continuing after "that", e.g. "engaging in difficult activities... {{B1_MID}} tackling demanding tasks..."), and MUST contain "{{B1_MID}}" EXACTLY ONCE between idea 1 and idea 2.
+  * "body2_core" MUST start directly with the argument clause AFTER "model_body2_open" with NO repetition of "model_body2_open".
+  * "reference.body1_open", "reference.body1_mid", and "reference.body2_open" MUST also be ONLY short 4-12 word framing/bridging/RV phrases that connect grammatically to "body1_core" and "body2_core".
+  JSON shape: {"target_band":"${bandLabel}","model_question":"","model_intro":"","model_body1_open":"","model_body1_mid":"","model_body2_open":"","model_conclusion":"","body1_core":"... {{B1_MID}} ...","body2_core":"...","reference":{"intro":"","body1_open":"","body1_mid":"","body2_open":"","conclusion":"","notes":[""]}}.`
     : '';
 
   const task2JsonFields = isTask2
