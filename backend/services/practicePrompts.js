@@ -55,7 +55,11 @@ Student's Brainstorming Input:
 
 IMPORTANT PEDAGOGICAL RULES:
 - DO NOT write a complete finished essay or full ready-made speech yet! Teach the student how to think, plan, and structure first so they build their own answer in the next step.
-- Evaluate the student's brainstorming honestly against ${targetBand ? `Band ${targetBand}` : 'Band 7.5+'}.
+- Evaluate the student's brainstorming honestly against ${targetBand ? `Band ${targetBand}` : 'Band 7.5+'}.${
+    type === 'writing' && part === 'Task 2'
+      ? ' If the student provided Initial Observation (Theme & Bridging, Organizing Words & Restricting Terms, Type of Prompt, POV), explicitly verify whether each of the 4 aspects is accurate and point out any misread Theme, Bridging, OW/RT, Prompt Type, or POV in "brainstorm_feedback".'
+      : ''
+  }
 - Give rich, concrete, above-average ideas ("elevated_ideas"): point out compelling angles, hidden data contrasts/groupings (for Task 1), nuanced arguments/real-world mechanisms (for Task 2 / Speaking Part 3), or vivid sensory details (for Speaking Part 2) that push an answer above average.
 - Give 3 distinct "response_options" the student can choose from (each with a clear strategy/angle, why it scores well, and 2-3 bullet points — NOT full paragraphs).
 - Give "framework": teach what EVERY section must accomplish ("what_to_do"), what traps to avoid ("avoid_mistakes"), 2-3 sentence structure formulas ("sentence_formulas"), and 2-3 useful starter phrases ("starter_phrases").

@@ -27,15 +27,19 @@ export function createWritingModule(
     onLocalBankUpdated,
     onSyncRoute: () => syncRoute(),
   });
+  const fastTrack = createFastTrackModule({
+    container: $('wrFastTrack'),
+    getTopics: getTopicsList,
+  });
   const games = createGamesModule({
     type: 'writing',
     container: $('wrGames'),
     getSubtypes,
     getTopics: getTopicsList,
-  });
-  const fastTrack = createFastTrackModule({
-    container: $('wrFastTrack'),
-    getTopics: getTopicsList,
+    onOpenWorkshop: (catId) => {
+      setMode('fasttrack');
+      fastTrack.openCategory(catId);
+    },
   });
   let wrCur = '';
   let wrCurTopic = '';

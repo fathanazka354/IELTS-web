@@ -1,3 +1,50 @@
+export const WRITING_TASK2_CATEGORIES = [
+  {
+    id: 'opinion',
+    label: 'Opinion (Agree / Disagree)',
+    desc: 'Clear single stance (Agree/Disagree or Positive/Negative) with developed reasons & concession.',
+    badge: 'Evaluation · Personal Opinion',
+    targetCategory: 'evaluation',
+    matchFn: (q) => q.promptCategory === 'evaluation' && ['agree_disagree', 'pos_neg'].includes(q.promptSubType),
+  },
+  {
+    id: 'discussion',
+    label: 'Discussion (Both Views)',
+    desc: 'Examine both opposing perspectives (Side A & Side B) with Reporting View + optional personal opinion.',
+    badge: 'Evaluation · Discussion / Combination',
+    targetCategory: 'evaluation',
+    matchFn: (q) => q.promptCategory === 'evaluation' && ['discussion', 'combination'].includes(q.promptSubType),
+  },
+  {
+    id: 'problem_solution',
+    label: 'Problem & Solution',
+    desc: 'Causes & Effects, Causes & Solutions to Causes/Issue, or Effects & Solutions to Effects/Issue.',
+    badge: 'Ideas Task · Causes / Effects / Solutions',
+    targetCategory: 'ideas',
+    matchFn: (q) =>
+      q.promptCategory === 'ideas' &&
+      ['causes_effects', 'causes_solutions_causes', 'causes_solutions_issue', 'effects_solutions_effects', 'effects_solutions_issue'].includes(
+        q.promptSubType
+      ),
+  },
+  {
+    id: 'advantages_disadvantages',
+    label: 'Advantages & Disadvantages',
+    desc: 'Weigh benefits vs drawbacks (Do advantages outweigh disadvantages? OR What are the benefits & drawbacks?).',
+    badge: 'Outweigh (Eval) / Benefits & Drawbacks (Ideas)',
+    targetCategory: 'evaluation',
+    matchFn: (q) => q.promptSubType === 'adv_outweigh_disadv' || q.promptSubType === 'others',
+  },
+  {
+    id: 'two_part',
+    label: 'Two-Part / Mixed Prompts',
+    desc: 'Ideas – Evaluation Task & Evaluation – Ideas Task (two distinct analytical prompts in one question).',
+    badge: 'Ideas–Eval / Eval–Ideas',
+    targetCategory: 'ideas_evaluation',
+    matchFn: (q) => ['ideas_evaluation', 'evaluation_ideas'].includes(q.promptCategory),
+  },
+];
+
 export const FASTTRACK_THEMES = [
   {
     id: 'opinion',

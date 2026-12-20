@@ -1,5 +1,6 @@
 import { esc } from './utils.js';
 import { api } from './api.js';
+import { renderReviewCard } from './report.js';
 import { icon, loadingCardHtml, renderStatChip, respTabsHtml, spinnerHtml, syncResponsiveMenus } from './ui.js';
 import {
   ESSAY_ELEMENT_LEGEND,
@@ -10,6 +11,7 @@ import {
   PROMPT_CATEGORIES,
   PROMPT_SUBTYPES,
   WHOSE_POV_OPTIONS,
+  WRITING_TASK2_CATEGORIES,
 } from './fastTrackData.js';
 
 const STOP_WORDS = new Set([
@@ -83,30 +85,33 @@ function findBridgingTokenIdx(tokens, bridgingPhrases = []) {
 
 export function createFastTrackModule({ container, getTopics = () => [] }) {
   const st = {
-    subTab: 'game', // 'game' | 'imitate' | 'guide'
+    subTab: 'workshop', // 'workshop' | 'guide'
+    workshopStep: 0, // 0: categories, 1: 4-aspect initial observation, 2: choose path, 3: execute path, 4: polish & examiner
+    analysisSubStep: 0, // 0: theme, 1: ow_rt, 2: prompt_type, 3: pov, 4: 4-aspect summary
+    chosenPath: '', // 'brainstorm' | 'imitative'
+    activeCategoryId: 'all',
+
     score: 0,
     streak: 0,
     completed: 0,
     busy: false,
     error: '',
 
-    // Game state
+    // Questions pool
     questions: [...FASTTRACK_QUESTIONS],
     qIdx: 0,
-    step: 0, // 0: theme, 1: ow_rt, 2: prompt_type, 3: pov, 4: summary
     showCustomBox: false,
     customInput: '',
     selectedTopicFilter: 'random',
-    selectedCatFilter: 'all',
     showSampleIdeas: false,
 
-    // Step answers & checks
+    // Step 1 (4 Aspects) state
     themePick: '',
     themeChecked: false,
     themeCorrect: null,
 
     activeBrush: 'ow', // 'ow' | 'rt' | 'br'
-    tokenTags: {}, // idx -> 'ow' | 'rt' | 'br'
+    tokenTags: {},
     owNote: '',
     rtNote: '',
     owRtChecked: false,
@@ -122,16 +127,17 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     povChecked: false,
     povCorrect: null,
 
+    // Step 3A (Brainstorming Ideas) state
+    brainStance: '',
     brainBody1: '',
     brainBody2: '',
-    brainStance: '',
+    brainConclusion: '',
 
-    // Imitative Writing state
+    // Step 3B (Imitative Writing) state
     pairs: [...IMITATIVE_PAIRS],
     pIdx: 0,
     imShowModel: true,
     imShowRef: false,
-    imShowLegend: true,
     imIntro: '',
     imBody1Open: '',
     imBody1Mid: '',
@@ -140,6 +146,12 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     imReview: null,
     imBusy: false,
     imError: '',
+
+    // Step 4 (Full Essay Polish & Official Examiner Review) state
+    finalEssayDraft: '',
+    examinerBusy: false,
+    examinerError: '',
+    examinerResult: null,
   };
 
   function curQ() {
@@ -150,8 +162,10 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     return st.pairs[st.pIdx] || st.pairs[0];
   }
 
-  function resetQuestionState({ nextStep = 0 } = {}) {
-    st.step = nextStep;
+  function resetQuestionState({ nextStep = 1 } = {}) {
+    st.workshopStep = nextStep;
+    st.analysisSubStep = 0;
+    st.chosenPath = '';
     st.showSampleIdeas = false;
     st.themePick = '';
     st.themeChecked = false;
@@ -174,9 +188,14 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     st.povChecked = false;
     st.povCorrect = null;
 
+    st.brainStance = '';
     st.brainBody1 = '';
     st.brainBody2 = '';
-    st.brainStance = '';
+    st.brainConclusion = '';
+
+    st.finalEssayDraft = '';
+    st.examinerResult = null;
+    st.examinerError = '';
     st.error = '';
   }
 
@@ -191,6 +210,25 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     st.imError = '';
   }
 
+  function buildAssembledImitativeEssay(pair) {
+    const body1Parts = String(pair.body1Core || '').split('{{B1_MID}}');
+    const b1First = body1Parts[0] || '';
+    const b1Second = body1Parts[1] || '';
+    const intro = st.imIntro.trim() || pair.reference?.intro || '';
+    const b1o = st.imBody1Open.trim() || pair.reference?.body1Open || '';
+    const b1m = st.imBody1Mid.trim() || pair.reference?.body1Mid || '';
+    const b2o = st.imBody2Open.trim() || pair.reference?.body2Open || '';
+    const concl = st.imConclusion.trim() || pair.reference?.conclusion || '';
+    return `${intro}\n\n${b1o} ${b1First} ${b1m} ${b1Second}\n\n${b2o} ${pair.body2Core}\n\n${concl}`.trim();
+  }
+
+  function buildDraftFromBrainstorm() {
+    const parts = [st.brainStance, st.brainBody1, st.brainBody2, st.brainConclusion]
+      .map((s) => String(s || '').trim())
+      .filter(Boolean);
+    return parts.join('\n\n');
+  }
+
   function statsBarHtml() {
     return `<div class="row" style="gap:6px;flex-wrap:wrap">
       ${renderStatChip('trophy', 'Skor', st.score)}
@@ -199,119 +237,153 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     </div>`;
   }
 
+  function workshopStepperHtml() {
+    const steps = [
+      { idx: 0, label: '0. Kategori Task 2' },
+      { idx: 1, label: '1. Initial Observation (4 Aspek)' },
+      { idx: 2, label: '2. Pilih Jalur' },
+      { idx: 3, label: st.chosenPath === 'imitative' ? '3. Imitative Writing' : '3. Brainstorming Ideas' },
+      { idx: 4, label: '4. Polish & Examiner Check' },
+    ];
+    return `<div class="ft-stepper" role="tablist" aria-label="Alur Workshop Task 2" style="margin-top:12px">
+      ${steps
+        .map((s) => {
+          const isOn = st.workshopStep === s.idx;
+          const isDone = st.workshopStep > s.idx;
+          return `<button type="button" class="ft-step ${isOn ? 'on' : ''} ${isDone ? 'done' : ''}" data-ws-step="${s.idx}">
+            ${isDone ? icon('check', 13) : ''}<span>${esc(s.label)}</span>
+          </button>`;
+        })
+        .join('')}
+    </div>`;
+  }
+
   function topNavHtml() {
     return `<div class="card">
       <div class="row-between" style="gap:12px">
         <div>
-          <h2 class="card-title">Writing Task 2 · Question Analysis &amp; Imitative Writing</h2>
-          <p class="m" style="margin:0">Latih analisis 4 aspek soal berdasarkan kategori <b>Writing Task 2</b> (<b>Tema</b>, <b>Organizing Words &amp; Restricting Terms</b>, <b>Type of Prompt</b>, <b>POV</b>) dan adaptasi esai model.</p>
+          <h2 class="card-title">Writing Task 2 Workshop</h2>
+          <p class="m" style="margin:0">Pilih <b>Kategori Writing Task 2</b> → Analisis <b>4 Aspek</b> (Tema &amp; Bridging, OW &amp; RT, Type of Prompt, POV) → Pilih <b>Brainstorming Ideas</b> atau <b>Imitative Writing</b> → Polish &amp; Nilai Examiner.</p>
         </div>
         ${statsBarHtml()}
       </div>
       <div style="margin-top:12px">
         ${respTabsHtml(
-          `<button type="button" class="${st.subTab === 'game' ? 'on' : ''}" data-ft-tab="game">${icon('gamepad', 14)} Question Analysis Game</button>
-           <button type="button" class="${st.subTab === 'imitate' ? 'on' : ''}" data-ft-tab="imitate">${icon('pencil', 14)} Imitative Writing</button>
+          `<button type="button" class="${st.subTab === 'workshop' ? 'on' : ''}" data-ft-tab="workshop">${icon('layers', 14)} Task 2 Workshop</button>
            <button type="button" class="${st.subTab === 'guide' ? 'on' : ''}" data-ft-tab="guide">${icon('book-open', 14)} Panduan Writing Task 2</button>`,
           { ariaLabel: 'Writing Task 2 Workshop Tabs', prefix: 'Menu' }
         )}
       </div>
+      ${st.subTab === 'workshop' ? workshopStepperHtml() : ''}
     </div>`;
   }
 
-  function questionSelectorCardHtml() {
-    const q = curQ();
-    const catGroups = [
-      { id: 'ideas', label: 'Ideas Task' },
-      { id: 'evaluation', label: 'Evaluation Task' },
-      { id: 'ideas_evaluation', label: 'Ideas – Evaluation Task' },
-      { id: 'evaluation_ideas', label: 'Evaluation – Ideas Task' },
-    ];
-    const catFilterOpts =
-      `<option value="all" ${st.selectedCatFilter === 'all' ? 'selected' : ''}>Kategori: Semua Task 2</option>` +
-      catGroups
-        .map((g) => `<option value="${esc(g.id)}" ${st.selectedCatFilter === g.id ? 'selected' : ''}>${esc(g.label)}</option>`)
-        .join('');
-
-    const visibleGroups =
-      st.selectedCatFilter === 'all' ? catGroups : catGroups.filter((g) => g.id === st.selectedCatFilter);
-    const opts = visibleGroups
-      .map((g) => {
-        const items = st.questions
-          .map((item, idx) => ({ item, idx }))
-          .filter(({ item }) => item.promptCategory === g.id);
-        if (!items.length) return '';
-        return `<optgroup label="${esc(g.label)}">${items
-          .map(
-            ({ item, idx }) =>
-              `<option value="${idx}" ${idx === st.qIdx ? 'selected' : ''}>#${idx + 1} · ${esc(
-                item.topicLabel || String(item.source || 'Task 2').slice(0, 32)
-              )} — ${esc(item.topicText.slice(0, 44))}...</option>`
-          )
-          .join('')}</optgroup>`;
-      })
-      .join('');
-
+  // STEP 0: WRITING CATEGORIES TASK 2
+  function step0CategoriesHtml() {
     const topicsOpts =
       `<option value="random" ${st.selectedTopicFilter === 'random' ? 'selected' : ''}>Topik AI: Acak</option>` +
       (getTopics() || [])
         .map((t) => `<option value="${esc(t)}" ${st.selectedTopicFilter === t ? 'selected' : ''}>${esc(t)}</option>`)
         .join('');
 
-    const badgeText =
-      st.promptChecked || st.step === 4
-        ? q.source || getSubtypeLabel(q.promptCategory, q.promptSubType)
-        : `Writing Task 2 · ${q.topicLabel || `Soal #${st.qIdx + 1}`}`;
+    const catCards = WRITING_TASK2_CATEGORIES.map((cat) => {
+      const count = st.questions.filter(cat.matchFn).length;
+      return `<div class="gm-cat-card">
+        <div class="row-between" style="gap:8px;margin-bottom:4px">
+          <div class="gm-cat-title">${esc(cat.label)}</div>
+          <span class="pill">${count} soal</span>
+        </div>
+        <div class="m" style="margin:4px 0 8px">${esc(cat.desc)}</div>
+        <div class="m" style="font-size:12px;margin-bottom:10px"><b>Fokus:</b> ${esc(cat.badge)}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <button type="button" class="p" data-cat-start="${esc(cat.id)}">${icon('arrow-right', 14)} Mulai Kategori Ini</button>
+          <button type="button" class="ghost" data-cat-ai="${esc(cat.id)}" ${st.busy ? 'disabled' : ''}>${icon('sparkles', 14)} Soal AI</button>
+        </div>
+      </div>`;
+    }).join('');
 
     return `<div class="card">
-      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
-        <select id="ftCatFilter" style="min-width:190px">${catFilterOpts}</select>
-        <select id="ftQSelect" style="flex:1;min-width:220px">${opts}</select>
-      </div>
-      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <select id="ftTopicFilter" style="min-width:170px">${topicsOpts}</select>
-        <button type="button" id="ftGenAi" class="p" ${st.busy ? 'disabled' : ''}>${st.busy ? spinnerHtml() : icon('sparkles', 14)} Soal AI Baru</button>
-        <button type="button" id="ftToggleCustom" class="ghost">${icon('pencil', 14)} Input Soal Sendiri</button>
+      <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:12px">
+        <div>
+          <h3 class="card-title">Step 0 — Pilih Writing Category (Task 2)</h3>
+          <p class="m" style="margin:0">Mulai dari kategori esai Task 2 yang ingin Anda latih, atau tempel soal asli Anda sendiri.</p>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <select id="ftTopicFilter" style="min-width:165px">${topicsOpts}</select>
+          <button type="button" id="ftToggleCustom" class="ghost">${icon('pencil', 14)} Input Soal Sendiri</button>
+        </div>
       </div>
       ${
         st.showCustomBox
-          ? `<div class="prefs" style="margin-bottom:12px">
+          ? `<div class="prefs" style="margin-bottom:14px">
               <div class="opt">
                 <label for="ftCustomInput">Tempel soal Writing Task 2 asli Anda (AI akan membedah 4 aspeknya otomatis)</label>
                 <textarea id="ftCustomInput" style="min-height:74px" placeholder="Contoh: Some people believe that... To what extent do you agree or disagree?">${esc(st.customInput)}</textarea>
               </div>
               <div class="row" style="margin-top:8px">
-                <button type="button" id="ftAnalyzeCustom" class="p" ${st.busy ? 'disabled' : ''}>${icon('search', 14)} Analisis &amp; Mainkan Soal Ini</button>
+                <button type="button" id="ftAnalyzeCustom" class="p" ${st.busy ? 'disabled' : ''}>${st.busy ? spinnerHtml() : icon('search', 14)} Analisis &amp; Mulai Step 1</button>
                 <button type="button" id="ftCancelCustom" class="ghost">Batal</button>
               </div>
             </div>`
           : ''
       }
       ${st.error ? `<div class="del" style="margin-bottom:10px">${esc(st.error)}</div>` : ''}
+      ${st.busy ? loadingCardHtml('AI sedang menyiapkan soal Writing Task 2 & kunci 4 aspek...', 'Mohon tunggu sebentar.') : `<div class="gm-cat-grid">${catCards}</div>`}
+    </div>`;
+  }
+
+  // STEP 1: BRAINSTORMING & INITIAL OBSERVATION (4 ASPECTS)
+  function questionBannerHtml() {
+    const q = curQ();
+    const activeCat = WRITING_TASK2_CATEGORIES.find((c) => c.id === st.activeCategoryId);
+    const matchingQuestions = activeCat ? st.questions.filter((item) => activeCat.matchFn(item)) : st.questions;
+    const pool = matchingQuestions.length ? matchingQuestions : st.questions;
+
+    const qOpts = pool
+      .map((item) => {
+        const realIdx = st.questions.indexOf(item);
+        return `<option value="${realIdx}" ${realIdx === st.qIdx ? 'selected' : ''}>#${realIdx + 1} · ${esc(
+          item.topicLabel || 'Task 2'
+        )} — ${esc(item.topicText.slice(0, 48))}...</option>`;
+      })
+      .join('');
+
+    const badgeText =
+      st.promptChecked || st.analysisSubStep === 4
+        ? q.source || getSubtypeLabel(q.promptCategory, q.promptSubType)
+        : `${activeCat ? activeCat.label : 'Writing Task 2'} · ${q.topicLabel || `Soal #${st.qIdx + 1}`}`;
+
+    return `<div class="card">
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" class="ghost" data-ws-step="0">${icon('arrow-left', 14)} Ganti Kategori</button>
+        <select id="ftQSelect" style="flex:1;min-width:220px">${qOpts}</select>
+        <button type="button" id="ftGenAi" class="p" ${st.busy ? 'disabled' : ''}>${st.busy ? spinnerHtml() : icon('sparkles', 14)} Soal AI Baru</button>
+      </div>
+      ${st.error ? `<div class="del" style="margin-bottom:10px">${esc(st.error)}</div>` : ''}
       <div class="ft-prompt-box">
         <div class="row-between" style="margin-bottom:6px">
           <span class="pill">${esc(badgeText)}</span>
-          <span class="m">Soal ${st.qIdx + 1} / ${st.questions.length}</span>
+          <span class="m">Initial Observation (4 Aspek)</span>
         </div>
         <div class="ft-topic-line"><b>Topic:</b> ${esc(q.topicText)}</div>
         <div class="ft-prompt-line"><b>Prompt:</b> ${esc(q.promptText)}</div>
       </div>
-      ${stepBarHtml()}
+      ${analysisSubStepperHtml()}
     </div>`;
   }
 
-  function stepBarHtml() {
+  function analysisSubStepperHtml() {
     const steps = [
-      { idx: 0, label: '1. Tema', done: st.themeChecked },
-      { idx: 1, label: '2. OW & RT', done: st.owRtChecked },
-      { idx: 2, label: '3. Prompt Type', done: st.promptChecked },
-      { idx: 3, label: '4. POV', done: st.povChecked },
-      { idx: 4, label: '5. Ringkasan', done: st.themeChecked && st.owRtChecked && st.promptChecked && st.povChecked },
+      { idx: 0, label: '1a. Tema & Bridging', done: st.themeChecked },
+      { idx: 1, label: '1b. OW & RT', done: st.owRtChecked },
+      { idx: 2, label: '1c. Type of Prompt', done: st.promptChecked },
+      { idx: 3, label: '1d. POV', done: st.povChecked },
+      { idx: 4, label: '1e. Ringkasan 4 Aspek', done: st.themeChecked && st.owRtChecked && st.promptChecked && st.povChecked },
     ];
-    return `<div class="ft-stepper" role="tablist" aria-label="Tahap Analisis Soal">
+    return `<div class="ft-stepper" role="tablist" aria-label="Tahap Initial Observation">
       ${steps
         .map(
-          (s) => `<button type="button" class="ft-step ${st.step === s.idx ? 'on' : ''} ${s.done ? 'done' : ''}" data-ft-step="${s.idx}">
+          (s) => `<button type="button" class="ft-step ${st.analysisSubStep === s.idx ? 'on' : ''} ${s.done ? 'done' : ''}" data-ft-step="${s.idx}">
             ${s.done ? icon('check', 13) : ''}<span>${esc(s.label)}</span>
           </button>`
         )
@@ -347,8 +419,8 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       : '';
 
     return `<div class="card">
-      <h3 class="card-title">Langkah 1 — Tentukan Tema &amp; Bridging</h3>
-      <p class="m" style="margin:2px 0 12px">Baca kalimat <b>Topic</b> di atas. Apakah tema utamanya <b>Opinion</b>, <b>Notion</b>, <b>Phenomenon</b>, atau <b>Problem</b>?</p>
+      <h3 class="card-title">1a. Penentuan Tema &amp; Bridging</h3>
+      <p class="m" style="margin:2px 0 12px">Baca kalimat <b>Topic</b> di atas. Tentukan tema utamanya: <b>Opinion</b>, <b>Notion</b>, <b>Phenomenon</b>, atau <b>Problem</b>.</p>
       <div class="ft-grid-2">${cards}</div>
       ${feedback}
       <div class="row-between" style="margin-top:14px">
@@ -392,13 +464,12 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
             <div><span class="ft-inline-tag rt">RT</span> <b>Restricting Terms (Modifier &amp; Pembatas):</b> ${esc(q.restrictingSummary)}</div>
             <div><span class="ft-inline-tag br">BR</span> <b>Bridging (Penanda Tema, bukan OW):</b> ${esc((q.bridgingPhrases || []).join(' | ') || '-')}</div>
           </div>
-          <p class="m" style="margin:8px 0 0">Garis bawah warna pada token di atas menunjukkan kunci referensi (<span class="ft-inline-tag ow">OW</span>, <span class="ft-inline-tag rt">RT</span>, <span class="ft-inline-tag br">BR</span>).</p>
         </div>`
       : '';
 
     return `<div class="card">
-      <h3 class="card-title">Langkah 2 — Tandai Organizing Words (OW) &amp; Restricting Terms (RT)</h3>
-      <p class="m" style="margin:2px 0 10px">Pilih kuas label lalu ketuk kata-kata di kalimat Topic. Pisahkan <b>subjek &amp; predikat hakiki (OW)</b> dari <b>modifier pembatas (RT)</b> dan <b>bridging penanda tema (BR)</b>.</p>
+      <h3 class="card-title">1b. Tandai Organizing Words (OW) &amp; Restricting Terms (RT)</h3>
+      <p class="m" style="margin:2px 0 10px">Pilih kuas lalu ketuk kata pada kalimat Topic untuk memisahkan <b>OW (subjek &amp; predikat inti)</b>, <b>RT (modifier pembatas)</b>, dan <b>BR (bridging)</b>.</p>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <button type="button" class="ft-brush ${st.activeBrush === 'ow' ? 'on ow' : ''}" data-ft-brush="ow"><span class="dot ow"></span> Organizing Word (OW)</button>
         <button type="button" class="ft-brush ${st.activeBrush === 'rt' ? 'on rt' : ''}" data-ft-brush="rt"><span class="dot rt"></span> Restricting Term (RT)</button>
@@ -482,7 +553,7 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       : '';
 
     return `<div class="card">
-      <h3 class="card-title">Langkah 3 — Tentukan Type of Prompt</h3>
+      <h3 class="card-title">1c. Penentuan Type of Prompt</h3>
       <div class="ft-mini-prompt"><b>Prompt Soal:</b> ${esc(q.promptText)}</div>
       <div style="font-weight:600;margin:10px 0 8px">A. Kategori Utama Prompt:</div>
       <div class="ft-grid-2">${catCards}</div>
@@ -542,8 +613,8 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       : '';
 
     return `<div class="card">
-      <h3 class="card-title">Langkah 4 — Tentukan Point of View (POV)</h3>
-      <p class="m" style="margin:2px 0 10px">Sesuai jenis prompt soal ini${st.promptChecked ? ` (<b>${esc(getSubtypeLabel(q.promptCategory, q.promptSubType))}</b>)` : ''}, berapa sudut pandang yang harus hadir di esai ini dan milik siapa saja?</p>
+      <h3 class="card-title">1d. Penentuan Point of View (POV)</h3>
+      <p class="m" style="margin:2px 0 10px">Sesuai jenis prompt soal ini${st.promptChecked ? ` (<b>${esc(getSubtypeLabel(q.promptCategory, q.promptSubType))}</b>)` : ''}, berapa sudut pandang yang harus hadir dan milik siapa saja?</p>
       <div style="font-weight:600;margin-bottom:8px">A. How Many POV?</div>
       <div class="ft-grid-3">${countCards}</div>
       <div style="font-weight:600;margin:14px 0 8px">B. Whose POV?</div>
@@ -553,73 +624,128 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
         <button type="button" data-ft-step="2" class="ghost">${icon('arrow-left', 14)} Kembali</button>
         <div class="row">
           ${!st.povChecked ? `<button type="button" id="ftCheckPov" class="p" ${!st.povCountPick || !st.whosePovPick ? 'disabled' : ''}>Cek POV</button>` : ''}
-          <button type="button" data-ft-step="4" class="${st.povChecked ? 'p' : 'ghost'}">Lihat Ringkasan &amp; Brainstorm ${icon('arrow-right', 14)}</button>
+          <button type="button" data-ft-step="4" class="${st.povChecked ? 'p' : 'ghost'}">Lihat Ringkasan 4 Aspek ${icon('arrow-right', 14)}</button>
         </div>
       </div>
     </div>`;
   }
 
-  function stepSummaryHtml() {
+  function fourAspectSummaryCardHtml(q) {
+    return `<div class="ft-summary-sheet">
+      <div class="ft-sum-row"><span class="ft-sum-k">1. Tema &amp; Bridging</span><span><b>${esc(getLabel(FASTTRACK_THEMES, q.theme))}</b> · ${(q.bridgingPhrases || []).map((b) => `<span class="ft-inline-tag br">${esc(b)}</span>`).join(' ') || '-'}</span></div>
+      <div class="ft-sum-row"><span class="ft-sum-k">2. Organizing Words</span><span>${esc(q.organizingSummary)}</span></div>
+      <div class="ft-sum-row"><span class="ft-sum-k">Restricting Terms</span><span>${esc(q.restrictingSummary)}</span></div>
+      <div class="ft-sum-row"><span class="ft-sum-k">3. Type of Prompt</span><span><b>${esc(getLabel(PROMPT_CATEGORIES, q.promptCategory))}</b> — ${esc(getSubtypeLabel(q.promptCategory, q.promptSubType))}</span></div>
+      <div class="ft-sum-row"><span class="ft-sum-k">4. POV</span><span>${esc(getLabel(POV_COUNT_OPTIONS, q.povCount))} (${esc(getLabel(WHOSE_POV_OPTIONS, q.whosePov))})</span></div>
+    </div>`;
+  }
+
+  function stepSummaryAnalysisHtml() {
     const q = curQ();
     return `<div class="card">
       <div class="row-between" style="margin-bottom:10px">
-        <h3 class="card-title">Ringkasan Analisis “Understanding Question”</h3>
-        <span class="pill">${icon('award', 14)} 4 Aspek Lengkap</span>
+        <h3 class="card-title">1e. Ringkasan Initial Observation (4 Aspek Terkunci)</h3>
+        <span class="pill">${icon('award', 14)} Siap ke Step 2</span>
       </div>
-      <div class="ft-summary-sheet">
-        <div class="ft-sum-row"><span class="ft-sum-k">Background / Tema</span><span><b>${esc(getLabel(FASTTRACK_THEMES, q.theme))}</b></span></div>
-        <div class="ft-sum-row"><span class="ft-sum-k">Organizing Words</span><span>${esc(q.organizingSummary)}</span></div>
-        <div class="ft-sum-row"><span class="ft-sum-k">Restricting Terms</span><span>${esc(q.restrictingSummary)}</span></div>
-        <div class="ft-sum-row"><span class="ft-sum-k">Task Instruction</span><span><b>${esc(getLabel(PROMPT_CATEGORIES, q.promptCategory))}</b> — ${esc(getSubtypeLabel(q.promptCategory, q.promptSubType))}</span></div>
-        <div class="ft-sum-row"><span class="ft-sum-k">How Many POV</span><span>${esc(getLabel(POV_COUNT_OPTIONS, q.povCount))}</span></div>
-        <div class="ft-sum-row"><span class="ft-sum-k">Whose POV</span><span>${esc(getLabel(WHOSE_POV_OPTIONS, q.whosePov))}</span></div>
-      </div>
+      ${fourAspectSummaryCardHtml(q)}
       <div class="ft-feedback ok" style="margin-top:12px">
-        <b>Penjelasan Modul:</b> ${esc(q.explanation)}
+        <b>Penjelasan:</b> ${esc(q.explanation)}
       </div>
-    </div>
+      <div class="row-between" style="margin-top:14px">
+        <button type="button" data-ft-step="3" class="ghost">${icon('arrow-left', 14)} Kembali ke POV</button>
+        <button type="button" data-ws-step="2" class="p">Lanjut ke Step 2: Pilih Jalur Latihan ${icon('arrow-right', 14)}</button>
+      </div>
+    </div>`;
+  }
 
-    <div class="card">
+  // STEP 2: PILIHAN — BRAINSTORMING IDEAS DULU ATAU IMITATIVE WRITING LANGSUNG
+  function step2ChoosePathHtml() {
+    const q = curQ();
+    return `<div class="card">
       <div class="row-between" style="margin-bottom:10px">
         <div>
-          <h3 class="card-title">Brainstorming Ide Esai (Body 1 &amp; Body 2)</h3>
-          <p class="m" style="margin:0">Catat poin ide Anda sendiri agar selaras dengan 4 aspek di atas, lalu bandingkan dengan ide referensi.</p>
+          <h3 class="card-title">Step 2 — Pilih Jalur Latihan Anda</h3>
+          <p class="m" style="margin:0">Berdasarkan 4 aspek Initial Observation yang sudah didefinisikan, tentukan cara latihan yang Anda inginkan:</p>
         </div>
-        <button type="button" id="ftToggleIdeas" class="ghost">${icon('lightbulb', 14)} ${st.showSampleIdeas ? 'Sembunyikan Ide Referensi' : 'Lihat Ide Referensi'}</button>
+        <button type="button" class="ghost" data-ws-step="1">${icon('arrow-left', 14)} Kembali ke Step 1</button>
       </div>
-      <div class="form-grid">
-        <div class="opt">
-          <label for="ftBrain1">Body Paragraph 1 (Ide + Supporting Detail)</label>
-          <textarea id="ftBrain1" style="min-height:80px" placeholder="Tulis poin utama + contoh/penjelasan...">${esc(st.brainBody1)}</textarea>
+      ${fourAspectSummaryCardHtml(q)}
+      <div class="ft-compare-grid" style="margin-top:14px">
+        <button type="button" class="ft-choice-card ${st.chosenPath === 'brainstorm' ? 'sel' : ''}" data-choose-path="brainstorm">
+          <div class="row-between" style="margin-bottom:6px">
+            <b>${icon('lightbulb', 16)} Jalur A — Brainstorming Ideas Dulu</b>
+            <span class="pill">Bangun Ide Sendiri</span>
+          </div>
+          <p class="m" style="margin:0 0 8px">Susun poin argumen <b>Body 1</b>, <b>Body 2</b>, <b>Supporting Details (4E)</b>, dan <b>Thesis Statement</b> dari nol agar 100% selaras dengan Tema, OW/RT, Prompt, dan POV.</p>
+          <span class="ft-cue">Cocok untuk melatih kedalaman ide &amp; Task Response sebelum menulis esai utuh.</span>
+        </button>
+
+        <button type="button" class="ft-choice-card ${st.chosenPath === 'imitative' ? 'sel' : ''}" data-choose-path="imitative">
+          <div class="row-between" style="margin-bottom:6px">
+            <b>${icon('pencil', 16)} Jalur B — Imitative Writing Langsung</b>
+            <span class="pill">Adaptasi Model Essay</span>
+          </div>
+          <p class="m" style="margin:0 0 8px">Gunakan ide inti Body 1 &amp; 2 dari model esai, lalu <b>ubah HANYA Introduction, Collocation/RV/BR, dan Evaluation/Conclusion</b> sesuai 4 aspek target.</p>
+          <span class="ft-cue">Cocok untuk melatih akurasi struktur, Reporting View (RV), dan Impersonal Style (IP).</span>
+        </button>
+      </div>
+    </div>`;
+  }
+
+  // STEP 3A: BRAINSTORMING IDEAS BUILDER
+  function step3BrainstormHtml() {
+    const q = curQ();
+    return `<div class="card">
+      <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <div>
+          <h3 class="card-title">Step 3A — Brainstorming Ideas (Sesuai 4 Aspek)</h3>
+          <p class="m" style="margin:0">Topik: <b>${esc(q.topicText)}</b></p>
+        </div>
+        <div class="row">
+          <button type="button" id="ftToggleIdeas" class="ghost">${icon('lightbulb', 14)} ${st.showSampleIdeas ? 'Sembunyikan Ide Referensi' : 'Lihat Ide Referensi'}</button>
+          <button type="button" class="ghost" data-ws-step="2">${icon('arrow-left', 14)} Ganti Jalur</button>
+        </div>
+      </div>
+
+      ${fourAspectSummaryCardHtml(q)}
+
+      <div class="form-grid" style="margin-top:14px">
+        <div class="opt full">
+          <label for="ftBrainStance">1. Introduction &amp; Thesis Statement (Tema ${esc(getLabel(FASTTRACK_THEMES, q.theme))} + OW/RT + Jawaban Prompt)</label>
+          <textarea id="ftBrainStance" style="min-height:74px" placeholder="Parafrase topik sesuai Tema (${esc(getLabel(FASTTRACK_THEMES, q.theme))}) + OW/RT, lalu tulis Thesis Statement untuk ${esc(getLabel(POV_COUNT_OPTIONS, q.povCount))}...">${esc(st.brainStance)}</textarea>
         </div>
         <div class="opt">
-          <label for="ftBrain2">Body Paragraph 2 (Ide + Supporting Detail)</label>
-          <textarea id="ftBrain2" style="min-height:80px" placeholder="Tulis poin kedua / sisi lawan / solusi...">${esc(st.brainBody2)}</textarea>
+          <label for="ftBrain1">2. Body Paragraph 1 (Topic Sentence + 4E: Example / Explanation)</label>
+          <textarea id="ftBrain1" style="min-height:110px" placeholder="Tulis ide utama Body 1 beserta alasan, contoh, atau penanda RV/IP sesuai POV...">${esc(st.brainBody1)}</textarea>
+        </div>
+        <div class="opt">
+          <label for="ftBrain2">3. Body Paragraph 2 (Topic Sentence + 4E / Concession / Solutions)</label>
+          <textarea id="ftBrain2" style="min-height:110px" placeholder="Tulis ide utama Body 2 beserta penjelasan &amp; contoh...">${esc(st.brainBody2)}</textarea>
         </div>
         <div class="opt full">
-          <label for="ftBrainStance">Thesis Statement / Posisi Pribadi (sesuai Prompt &amp; POV)</label>
-          <input id="ftBrainStance" type="text" value="${esc(st.brainStance)}" placeholder="Pastikan konsisten dengan POV (${esc(getLabel(WHOSE_POV_OPTIONS, q.whosePov))})...">
+          <label for="ftBrainConcl">4. Conclusion / Evaluation (Restate Thesis + Rangkuman / Proviso)</label>
+          <textarea id="ftBrainConcl" style="min-height:70px" placeholder="Rangkum poin Body 1 &amp; 2 + tegaskan posisi (gunakan Impersonal Style bila POV Anda)...">${esc(st.brainConclusion)}</textarea>
         </div>
       </div>
+
       ${
         st.showSampleIdeas && q.sampleIdeas
           ? `<div class="ft-feedback" style="margin-top:12px">
-              <div style="margin-bottom:4px"><b>Body 1:</b> ${esc(q.sampleIdeas.body1)}</div>
-              <div style="margin-bottom:4px"><b>Body 2:</b> ${esc(q.sampleIdeas.body2)}</div>
+              <div style="margin-bottom:4px"><b>Referensi Body 1:</b> ${esc(q.sampleIdeas.body1)}</div>
+              <div style="margin-bottom:4px"><b>Referensi Body 2:</b> ${esc(q.sampleIdeas.body2)}</div>
               <div><b>Catatan Posisi / Fokus:</b> ${esc(q.sampleIdeas.stance)}</div>
             </div>`
           : ''
       }
+
       <div class="row-between" style="margin-top:14px;flex-wrap:wrap;gap:8px">
-        <button type="button" id="ftRetryQ" class="ghost">${icon('rotate-ccw', 14)} Ulangi Soal Ini</button>
-        <div class="row">
-          <button type="button" id="ftNextQ" class="p">Soal Berikutnya ${icon('arrow-right', 14)}</button>
-          <button type="button" id="ftGoImitate" class="ghost">${icon('pencil', 14)} Latihan Imitative Writing</button>
-        </div>
+        <button type="button" class="ghost" data-choose-path="imitative">${icon('pencil', 14)} Pindah ke Imitative Writing</button>
+        <button type="button" id="ftToStep4FromBrain" class="p">Lanjut Step 4: Rakit &amp; Cek Examiner ${icon('arrow-right', 14)}</button>
       </div>
     </div>`;
   }
 
+  // STEP 3B: IMITATIVE WRITING
   function renderImitativePreviewHtml(pair) {
     const intro = st.imIntro.trim() || `[Edit Introduction di atas]`;
     const b1o = st.imBody1Open.trim() || `[Body 1 Opening / RV]`;
@@ -639,17 +765,15 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     </div>`;
   }
 
-  function renderImitativeViewHtml() {
+  function step3ImitativeHtml() {
     const pair = curPair();
     const pairOpts = st.pairs
       .map((p, idx) => `<option value="${idx}" ${idx === st.pIdx ? 'selected' : ''}>#${idx + 1} · ${esc(p.title)}</option>`)
       .join('');
 
-    const legendStrip = st.imShowLegend
-      ? `<div class="ft-legend-strip">
-          ${ESSAY_ELEMENT_LEGEND.map((el) => `<span class="ft-legend-item" title="${esc(el.desc)}"><b>${esc(el.code)}</b> ${esc(el.name)}</span>`).join('')}
-        </div>`
-      : '';
+    const legendStrip = `<div class="ft-legend-strip">
+      ${ESSAY_ELEMENT_LEGEND.map((el) => `<span class="ft-legend-item" title="${esc(el.desc)}"><b>${esc(el.code)}</b> ${esc(el.name)}</span>`).join('')}
+    </div>`;
 
     const modelBodyParts = String(pair.body1Core || '').split('{{B1_MID}}');
     const modelHtml = st.imShowModel
@@ -726,6 +850,10 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     }
 
     return `<div class="card">
+      <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <h3 class="card-title">Step 3B — Imitative Writing (Adaptasi 3 Bagian)</h3>
+        <button type="button" class="ghost" data-ws-step="2">${icon('arrow-left', 14)} Ganti Jalur</button>
+      </div>
       <div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <select id="ftPairSelect" style="flex:1;min-width:220px">${pairOpts}</select>
         <button type="button" id="ftGenPairAi" class="p" ${st.imBusy ? 'disabled' : ''}>${st.imBusy ? spinnerHtml() : icon('sparkles', 14)} Generate Pasangan AI</button>
@@ -799,7 +927,10 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       ${st.imError ? `<div class="del" style="margin-top:10px">${esc(st.imError)}</div>` : ''}
       <div class="row-between" style="margin-top:14px;flex-wrap:wrap;gap:8px">
         <button type="button" id="ftToggleRef" class="ghost">${icon('check', 14)} ${st.imShowRef ? 'Sembunyikan' : 'Bandingkan dengan'} Referensi</button>
-        <button type="button" id="ftReviewIm" class="p" ${st.imBusy ? 'disabled' : ''}>${st.imBusy ? spinnerHtml() : icon('sparkles', 14)} Cek dengan AI Coach (4 Aspek)</button>
+        <div class="row">
+          <button type="button" id="ftReviewIm" class="ghost" ${st.imBusy ? 'disabled' : ''}>${st.imBusy ? spinnerHtml() : icon('sparkles', 14)} Cek 4 Aspek (AI Coach)</button>
+          <button type="button" id="ftToStep4FromIm" class="p">Lanjut Step 4: Polish &amp; Nilai Examiner ${icon('arrow-right', 14)}</button>
+        </div>
       </div>
     </div>
 
@@ -816,6 +947,62 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
         </div>
       </div>
       ${renderImitativePreviewHtml(pair)}
+    </div>`;
+  }
+
+  // STEP 4: BEST NEXT STEP — FULL ESSAY POLISH, 4-ASPECT CHECKLIST & OFFICIAL EXAMINER REVIEW
+  function step4PolishExaminerHtml() {
+    const isImit = st.chosenPath === 'imitative';
+    const targetQText = isImit ? curPair().targetQuestion : `${curQ().topicText} ${curQ().promptText}`;
+    const wc = st.finalEssayDraft.trim().split(/\s+/).filter(Boolean).length;
+    const wcStatus = wc < 250 ? 'warn' : wc > 300 ? 'warn' : 'ok';
+
+    return `<div class="card">
+      <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+        <div>
+          <h3 class="card-title">Step 4 — Polish Esai Utuh &amp; Penilaian Examiner AI</h3>
+          <p class="m" style="margin:0">Langkah terbaik setelah menyusun ide / adaptasi: poles menjadi esai 250–300 kata, cek checklist 4 aspek, lalu minta penilaian resmi Examiner (TR, CC, LR, GRA).</p>
+        </div>
+        <button type="button" class="ghost" data-ws-step="3">${icon('arrow-left', 14)} Kembali ke Step 3</button>
+      </div>
+
+      <div class="ft-mini-prompt" style="margin-bottom:12px"><b>Soal Target:</b> ${esc(targetQText)}</div>
+
+      <div class="ft-checks-grid" style="margin-bottom:12px">
+        <div class="ft-check-row ok"><b>Checklist Sebelum Submit (Standar Band 7.5+):</b><span>1) Tema &amp; Bridging selaras di Introduction · 2) OW &amp; RT terjaga (tidak off-topic) · 3) Prompt terjawab tepat · 4) POV konsisten (RV untuk pihak ketiga, IP untuk opini penulis) · 5) Tanpa contractions (<i>don't → do not</i>) &amp; panjang ideal 250–300 kata.</span></div>
+      </div>
+
+      <textarea id="ftFinalDraft" style="min-height:240px" placeholder="Tulis atau poles esai Task 2 utuh Anda di sini (minimal 250 kata, ideal 250–300 kata)...">${esc(st.finalEssayDraft)}</textarea>
+      <div class="row-between" style="margin-top:10px;flex-wrap:wrap;gap:8px">
+        <span class="pill ${wcStatus}" id="ftFinalWc">${wc} kata · Target ideal 250–300 kata</span>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button type="button" id="ftPullFromStep3" class="ghost">${icon('rotate-ccw', 13)} Muat Ulang dari Step 3</button>
+          <button type="button" id="ftSubmitExaminer" class="p" ${st.examinerBusy ? 'disabled' : ''}>${st.examinerBusy ? spinnerHtml() : icon('award', 14)} Nilai Resmi Examiner (Band 0–9.0)</button>
+        </div>
+      </div>
+      ${st.examinerError ? `<div class="del" style="margin-top:10px">${esc(st.examinerError)}</div>` : ''}
+    </div>
+
+    ${
+      st.examinerBusy
+        ? loadingCardHtml('Examiner AI sedang menilai esai Anda (TR, CC, LR, GRA)...', 'Memeriksa Task Response, Coherence & Cohesion, Lexical Resource, dan Grammar.')
+        : st.examinerResult
+        ? renderReviewCard(st.examinerResult, `Writing Task 2 · Workshop`, {
+            modeLabel: 'IELTS Writing Task 2 Assessment',
+            questionText: targetQText,
+            candidateText: st.finalEssayDraft,
+          })
+        : ''
+    }
+
+    <div class="card">
+      <div class="row-between" style="flex-wrap:wrap;gap:8px">
+        <span class="m">Sudah selesai dengan soal ini?</span>
+        <div class="row">
+          <button type="button" class="ghost" data-ws-step="0">${icon('layers', 14)} Pilih Kategori Lain</button>
+          <button type="button" id="ftNextQFinal" class="p">Latih Soal Berikutnya ${icon('arrow-right', 14)}</button>
+        </div>
+      </div>
     </div>`;
   }
 
@@ -838,11 +1025,11 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       <div class="ft-grid-2" style="margin-top:10px">
         <div class="ft-aspect-card">
           <span class="ft-inline-tag ow">OW</span> <b>Organizing Words</b>
-          <p class="m" style="margin:6px 0 0">Inti topik — umumnya <b>subjek &amp; predikat hakiki</b> dari sebuah kalimat. <u>Bukan</u> bagian dari bridging (e.g., pada "It is believed that crime appears to be rising...", OW-nya adalah <b>crime + rise</b>, bukan "it is believed" atau "appears").</p>
+          <p class="m" style="margin:6px 0 0">Inti topik — umumnya <b>subjek &amp; predikat hakiki</b> dari sebuah kalimat. <u>Bukan</u> bagian dari bridging.</p>
         </div>
         <div class="ft-aspect-card">
           <span class="ft-inline-tag rt">RT</span> <b>Restricting Terms</b>
-          <p class="m" style="margin:6px 0 0">Semua kata/frasa pembatas topik (modifier): determiner, angka, comparison, adjective, noun, adverb, prepositional phrase, adjective clause, serta aktor/konteks (e.g., <i>all children, university-level, governments and students</i>).</p>
+          <p class="m" style="margin:6px 0 0">Semua kata/frasa pembatas topik (modifier): determiner, angka, comparison, adjective, adverb, prepositional phrase, serta aktor/konteks.</p>
         </div>
       </div>
     </div>
@@ -895,35 +1082,60 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       };
     });
 
-    // Game controls
-    const catSel = container.querySelector('#ftCatFilter');
-    if (catSel) {
-      catSel.onchange = () => {
-        st.selectedCatFilter = catSel.value;
-        if (st.selectedCatFilter !== 'all' && curQ().promptCategory !== st.selectedCatFilter) {
-          const matchIdx = st.questions.findIndex((item) => item.promptCategory === st.selectedCatFilter);
-          if (matchIdx >= 0) {
-            st.qIdx = matchIdx;
-            resetQuestionState();
-          }
+    container.querySelectorAll('[data-ws-step]').forEach((btn) => {
+      btn.onclick = () => {
+        const next = Number(btn.dataset.wsStep) || 0;
+        if (next >= 3 && !st.chosenPath) st.chosenPath = 'brainstorm';
+        if (next === 4 && !st.finalEssayDraft.trim()) {
+          st.finalEssayDraft =
+            st.chosenPath === 'imitative' ? buildAssembledImitativeEssay(curPair()) : buildDraftFromBrainstorm();
         }
+        st.workshopStep = next;
         render();
       };
-    }
-    const qSel = container.querySelector('#ftQSelect');
-    if (qSel) {
-      qSel.onchange = () => {
-        st.qIdx = Number(qSel.value) || 0;
-        resetQuestionState();
+    });
+
+    // Step 0: Category selection
+    container.querySelectorAll('[data-cat-start]').forEach((btn) => {
+      btn.onclick = () => {
+        const catId = btn.dataset.catStart;
+        const cat = WRITING_TASK2_CATEGORIES.find((c) => c.id === catId);
+        st.activeCategoryId = catId;
+        const matchIdx = cat ? st.questions.findIndex((q) => cat.matchFn(q)) : 0;
+        st.qIdx = matchIdx >= 0 ? matchIdx : 0;
+        resetQuestionState({ nextStep: 1 });
         render();
       };
-    }
+    });
+
+    container.querySelectorAll('[data-cat-ai]').forEach((btn) => {
+      btn.onclick = async () => {
+        const catId = btn.dataset.catAi;
+        const cat = WRITING_TASK2_CATEGORIES.find((c) => c.id === catId);
+        st.activeCategoryId = catId;
+        st.busy = true;
+        st.error = '';
+        render();
+        try {
+          const item = await api.fastTrackAnalyze({
+            topic: st.selectedTopicFilter,
+            targetCategory: cat?.targetCategory || '',
+          });
+          st.questions.unshift({ id: `ft_ai_${Date.now()}`, ...item });
+          st.qIdx = 0;
+          resetQuestionState({ nextStep: 1 });
+        } catch (e) {
+          st.error = `Gagal membuat soal AI: ${e.message}`;
+        } finally {
+          st.busy = false;
+          render();
+        }
+      };
+    });
+
     const tSel = container.querySelector('#ftTopicFilter');
-    if (tSel) {
-      tSel.onchange = () => {
-        st.selectedTopicFilter = tSel.value;
-      };
-    }
+    if (tSel) tSel.onchange = () => (st.selectedTopicFilter = tSel.value);
+
     const toggleCustom = container.querySelector('#ftToggleCustom');
     if (toggleCustom) {
       toggleCustom.onclick = () => {
@@ -939,34 +1151,8 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       };
     }
     const customInput = container.querySelector('#ftCustomInput');
-    if (customInput) {
-      customInput.oninput = () => {
-        st.customInput = customInput.value;
-      };
-    }
-    const genAi = container.querySelector('#ftGenAi');
-    if (genAi) {
-      genAi.onclick = async () => {
-        st.busy = true;
-        st.error = '';
-        render();
-        try {
-          const item = await api.fastTrackAnalyze({
-            topic: st.selectedTopicFilter,
-            targetCategory: st.selectedCatFilter === 'all' ? '' : st.selectedCatFilter,
-          });
-          const newItem = { id: `ft_ai_${Date.now()}`, ...item };
-          st.questions.unshift(newItem);
-          st.qIdx = 0;
-          resetQuestionState();
-        } catch (e) {
-          st.error = `Gagal membuat soal AI: ${e.message}`;
-        } finally {
-          st.busy = false;
-          render();
-        }
-      };
-    }
+    if (customInput) customInput.oninput = () => (st.customInput = customInput.value);
+
     const analyzeCustom = container.querySelector('#ftAnalyzeCustom');
     if (analyzeCustom) {
       analyzeCustom.onclick = async () => {
@@ -981,12 +1167,12 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
         render();
         try {
           const item = await api.fastTrackAnalyze({ customQuestion: text });
-          const newItem = { id: `ft_custom_${Date.now()}`, ...item };
-          st.questions.unshift(newItem);
+          st.questions.unshift({ id: `ft_custom_${Date.now()}`, ...item });
           st.qIdx = 0;
+          st.activeCategoryId = 'all';
           st.showCustomBox = false;
           st.customInput = '';
-          resetQuestionState();
+          resetQuestionState({ nextStep: 1 });
         } catch (e) {
           st.error = `Gagal menganalisis soal: ${e.message}`;
         } finally {
@@ -996,14 +1182,46 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       };
     }
 
+    // Step 1 controls
+    const qSel = container.querySelector('#ftQSelect');
+    if (qSel) {
+      qSel.onchange = () => {
+        st.qIdx = Number(qSel.value) || 0;
+        resetQuestionState({ nextStep: 1 });
+        render();
+      };
+    }
+    const genAi = container.querySelector('#ftGenAi');
+    if (genAi) {
+      genAi.onclick = async () => {
+        const cat = WRITING_TASK2_CATEGORIES.find((c) => c.id === st.activeCategoryId);
+        st.busy = true;
+        st.error = '';
+        render();
+        try {
+          const item = await api.fastTrackAnalyze({
+            topic: st.selectedTopicFilter,
+            targetCategory: cat?.targetCategory || '',
+          });
+          st.questions.unshift({ id: `ft_ai_${Date.now()}`, ...item });
+          st.qIdx = 0;
+          resetQuestionState({ nextStep: 1 });
+        } catch (e) {
+          st.error = `Gagal membuat soal AI: ${e.message}`;
+        } finally {
+          st.busy = false;
+          render();
+        }
+      };
+    }
+
     container.querySelectorAll('[data-ft-step]').forEach((btn) => {
       btn.onclick = () => {
-        st.step = Number(btn.dataset.ftStep) || 0;
+        st.analysisSubStep = Number(btn.dataset.ftStep) || 0;
         render();
       };
     });
 
-    // Step 1: Theme
     container.querySelectorAll('[data-ft-theme]').forEach((btn) => {
       btn.onclick = () => {
         if (st.themeChecked) return;
@@ -1020,14 +1238,11 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
         if (st.themeCorrect) {
           st.score += 20;
           st.streak++;
-        } else {
-          st.streak = 0;
-        }
+        } else st.streak = 0;
         render();
       };
     }
 
-    // Step 2: OW & RT
     container.querySelectorAll('[data-ft-brush]').forEach((btn) => {
       btn.onclick = () => {
         st.activeBrush = btn.dataset.ftBrush;
@@ -1083,7 +1298,6 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
       };
     }
 
-    // Step 3: Prompt type
     container.querySelectorAll('[data-ft-cat]').forEach((btn) => {
       btn.onclick = () => {
         if (st.promptChecked) return;
@@ -1112,14 +1326,11 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
         } else if (st.catPick === q.promptCategory) {
           st.score += 10;
           st.streak = 0;
-        } else {
-          st.streak = 0;
-        }
+        } else st.streak = 0;
         render();
       };
     }
 
-    // Step 4: POV
     container.querySelectorAll('[data-ft-povcount]').forEach((btn) => {
       btn.onclick = () => {
         if (st.povChecked) return;
@@ -1147,21 +1358,30 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
         } else if (st.povCountPick === q.povCount) {
           st.score += 8;
           st.streak = 0;
-        } else {
-          st.streak = 0;
-        }
+        } else st.streak = 0;
         if (st.themeChecked && st.owRtChecked && st.promptChecked) st.completed++;
         render();
       };
     }
 
-    // Step 5: Summary & Brainstorm
+    // Step 2: Choose Path
+    container.querySelectorAll('[data-choose-path]').forEach((btn) => {
+      btn.onclick = () => {
+        st.chosenPath = btn.dataset.choosePath;
+        st.workshopStep = 3;
+        render();
+      };
+    });
+
+    // Step 3A: Brainstorming Ideas
+    const bs = container.querySelector('#ftBrainStance');
+    if (bs) bs.oninput = () => (st.brainStance = bs.value);
     const b1 = container.querySelector('#ftBrain1');
     if (b1) b1.oninput = () => (st.brainBody1 = b1.value);
     const b2 = container.querySelector('#ftBrain2');
     if (b2) b2.oninput = () => (st.brainBody2 = b2.value);
-    const bs = container.querySelector('#ftBrainStance');
-    if (bs) bs.oninput = () => (st.brainStance = bs.value);
+    const bc = container.querySelector('#ftBrainConcl');
+    if (bc) bc.oninput = () => (st.brainConclusion = bc.value);
 
     const toggleIdeas = container.querySelector('#ftToggleIdeas');
     if (toggleIdeas) {
@@ -1170,30 +1390,16 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
         render();
       };
     }
-    const retryQ = container.querySelector('#ftRetryQ');
-    if (retryQ) {
-      retryQ.onclick = () => {
-        resetQuestionState();
-        render();
-      };
-    }
-    const nextQ = container.querySelector('#ftNextQ');
-    if (nextQ) {
-      nextQ.onclick = () => {
-        st.qIdx = (st.qIdx + 1) % st.questions.length;
-        resetQuestionState();
-        render();
-      };
-    }
-    const goImitate = container.querySelector('#ftGoImitate');
-    if (goImitate) {
-      goImitate.onclick = () => {
-        st.subTab = 'imitate';
+    const toStep4Brain = container.querySelector('#ftToStep4FromBrain');
+    if (toStep4Brain) {
+      toStep4Brain.onclick = () => {
+        st.finalEssayDraft = buildDraftFromBrainstorm();
+        st.workshopStep = 4;
         render();
       };
     }
 
-    // Imitative Writing controls
+    // Step 3B: Imitative Writing
     const pSel = container.querySelector('#ftPairSelect');
     if (pSel) {
       pSel.onchange = () => {
@@ -1286,6 +1492,14 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
         }
       };
     }
+    const toStep4Im = container.querySelector('#ftToStep4FromIm');
+    if (toStep4Im) {
+      toStep4Im.onclick = () => {
+        st.finalEssayDraft = buildAssembledImitativeEssay(curPair());
+        st.workshopStep = 4;
+        render();
+      };
+    }
 
     const bindLivePreview = (id, key) => {
       const el = container.querySelector(id);
@@ -1301,27 +1515,95 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
     bindLivePreview('#ftImB1Mid', 'imBody1Mid');
     bindLivePreview('#ftImB2Open', 'imBody2Open');
     bindLivePreview('#ftImConcl', 'imConclusion');
+
+    // Step 4: Final Polish & Official Examiner Review
+    const finalDraftEl = container.querySelector('#ftFinalDraft');
+    if (finalDraftEl) {
+      finalDraftEl.oninput = () => {
+        st.finalEssayDraft = finalDraftEl.value;
+        const wcEl = container.querySelector('#ftFinalWc');
+        if (wcEl) {
+          const n = st.finalEssayDraft.trim().split(/\s+/).filter(Boolean).length;
+          wcEl.textContent = `${n} kata · Target ideal 250–300 kata`;
+        }
+      };
+    }
+    const pullBtn = container.querySelector('#ftPullFromStep3');
+    if (pullBtn) {
+      pullBtn.onclick = () => {
+        st.finalEssayDraft =
+          st.chosenPath === 'imitative' ? buildAssembledImitativeEssay(curPair()) : buildDraftFromBrainstorm();
+        render();
+      };
+    }
+    const submitExaminer = container.querySelector('#ftSubmitExaminer');
+    if (submitExaminer) {
+      submitExaminer.onclick = async () => {
+        const text = st.finalEssayDraft.trim();
+        if (text.split(/\s+/).filter(Boolean).length < 20) {
+          st.examinerError = 'Tulis minimal 20 kata (target ideal 250–300 kata) sebelum dinilai Examiner.';
+          render();
+          return;
+        }
+        const isImit = st.chosenPath === 'imitative';
+        const qText = isImit ? curPair().targetQuestion : `${curQ().topicText} ${curQ().promptText}`;
+        st.examinerBusy = true;
+        st.examinerError = '';
+        st.examinerResult = null;
+        render();
+        try {
+          const res = await api.reviewSingle({
+            type: 'writing',
+            part: 'Task 2',
+            topic: isImit ? curPair().title : curQ().topicLabel || 'Writing Task 2',
+            question: qText,
+            response: text,
+          });
+          st.examinerResult = res;
+          st.completed++;
+        } catch (e) {
+          st.examinerError = `Gagal menilai esai: ${e.message}`;
+        } finally {
+          st.examinerBusy = false;
+          render();
+        }
+      };
+    }
+    const nextQFinal = container.querySelector('#ftNextQFinal');
+    if (nextQFinal) {
+      nextQFinal.onclick = () => {
+        st.qIdx = (st.qIdx + 1) % st.questions.length;
+        resetQuestionState({ nextStep: 1 });
+        render();
+      };
+    }
   }
 
   function render() {
     if (!container) return;
     let body = '';
-    if (st.subTab === 'game') {
-      const stepHtml =
-        st.step === 0
-          ? stepThemeHtml()
-          : st.step === 1
-          ? stepOwRtHtml()
-          : st.step === 2
-          ? stepPromptTypeHtml()
-          : st.step === 3
-          ? stepPovHtml()
-          : stepSummaryHtml();
-      body = questionSelectorCardHtml() + stepHtml;
-    } else if (st.subTab === 'imitate') {
-      body = renderImitativeViewHtml();
-    } else {
+    if (st.subTab === 'guide') {
       body = renderGuideHtml();
+    } else if (st.workshopStep === 0) {
+      body = step0CategoriesHtml();
+    } else if (st.workshopStep === 1) {
+      const subHtml =
+        st.analysisSubStep === 0
+          ? stepThemeHtml()
+          : st.analysisSubStep === 1
+          ? stepOwRtHtml()
+          : st.analysisSubStep === 2
+          ? stepPromptTypeHtml()
+          : st.analysisSubStep === 3
+          ? stepPovHtml()
+          : stepSummaryAnalysisHtml();
+      body = questionBannerHtml() + subHtml;
+    } else if (st.workshopStep === 2) {
+      body = step2ChoosePathHtml();
+    } else if (st.workshopStep === 3) {
+      body = st.chosenPath === 'imitative' ? step3ImitativeHtml() : step3BrainstormHtml();
+    } else {
+      body = step4PolishExaminerHtml();
     }
 
     container.innerHTML = topNavHtml() + body;
@@ -1331,8 +1613,21 @@ export function createFastTrackModule({ container, getTopics = () => [] }) {
 
   return {
     render,
+    openCategory: (catId) => {
+      st.subTab = 'workshop';
+      const cat = WRITING_TASK2_CATEGORIES.find((c) => c.id === catId);
+      st.activeCategoryId = cat ? catId : 'all';
+      if (cat) {
+        const matchIdx = st.questions.findIndex((q) => cat.matchFn(q));
+        st.qIdx = matchIdx >= 0 ? matchIdx : 0;
+        resetQuestionState({ nextStep: 1 });
+      } else {
+        st.workshopStep = 0;
+      }
+      render();
+    },
     openTab: (tabName) => {
-      st.subTab = tabName === 'imitate' || tabName === 'guide' ? tabName : 'game';
+      st.subTab = tabName === 'guide' ? 'guide' : 'workshop';
       render();
     },
   };

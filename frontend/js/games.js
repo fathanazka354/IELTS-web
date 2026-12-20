@@ -61,6 +61,7 @@ export function createGamesModule({
   container,
   getSubtypes = () => FALLBACK_WRITING_SUBTYPES,
   getTopics = () => [],
+  onOpenWorkshop = null,
 }) {
   const isSpeaking = type === 'speaking';
 
@@ -493,8 +494,13 @@ export function createGamesModule({
           (cat) => `<div class="gm-cat-card">
             <div class="gm-cat-title">${esc(cat.label)}</div>
             <div class="m" style="margin:4px 0 10px">${esc(cat.desc)}</div>
-            <div class="row">
+            <div class="row" style="gap:6px;flex-wrap:wrap">
               <button type="button" class="p" data-cat-play="${esc(defaultGame)}" data-part="${esc(gm.hubWrPart)}" data-sub="${esc(cat.id)}">${icon('gamepad', 15)} Play Games</button>
+              ${
+                gm.hubWrPart === 'Task 2' && onOpenWorkshop
+                  ? `<button type="button" class="ghost" data-cat-workshop="${esc(cat.id)}">${icon('layers', 15)} Task 2 Workshop</button>`
+                  : ''
+              }
             </div>
           </div>`
         )
@@ -1208,6 +1214,11 @@ export function createGamesModule({
     container.querySelectorAll('[data-cat-play]').forEach((btn) => {
       btn.onclick = () => openGame(btn.dataset.catPlay, { part: btn.dataset.part, subType: btn.dataset.sub });
     });
+    if (onOpenWorkshop) {
+      container.querySelectorAll('[data-cat-workshop]').forEach((btn) => {
+        btn.onclick = () => onOpenWorkshop(btn.dataset.catWorkshop);
+      });
+    }
     container.querySelectorAll('[data-gm-back]').forEach((btn) => {
       btn.onclick = async () => {
         if (isFocusMode() || gm.tickId !== null) {

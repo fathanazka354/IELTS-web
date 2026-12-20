@@ -38,6 +38,12 @@ export function createPracticeController({
     croppedImageUrl: '',
     showRawImg: false,
     brainstorm: '',
+    obsTheme: '',
+    obsBridging: '',
+    obsOw: '',
+    obsRt: '',
+    obsPromptType: '',
+    obsPov: '',
     planData: null,
     selectedOptionId: '',
     sections: [],
@@ -71,6 +77,12 @@ export function createPracticeController({
     releaseAudioClips();
     st.step = keepPrompt && st.question ? 1 : 0;
     st.brainstorm = '';
+    st.obsTheme = '';
+    st.obsBridging = '';
+    st.obsOw = '';
+    st.obsRt = '';
+    st.obsPromptType = '';
+    st.obsPov = '';
     st.planData = null;
     st.selectedOptionId = '';
     st.sections = [];
@@ -244,6 +256,66 @@ export function createPracticeController({
   }
 
   function step1Html() {
+    const isTask2 = isWriting && st.part === 'Task 2';
+    const task2ObsBlock = isTask2
+      ? `<div class="prefs" style="margin-bottom:12px">
+          <div style="font-weight:600;margin-bottom:8px">Initial Observation — 4 Aspek Soal Writing Task 2</div>
+          <div class="form-grid">
+            <div class="opt">
+              <label for="prObsTheme">1. Penentuan Tema</label>
+              <select id="prObsTheme">
+                <option value="">-- Pilih Tema --</option>
+                <option value="Opinion" ${st.obsTheme === 'Opinion' ? 'selected' : ''}>Opinion (Sudut pandang / pendapat)</option>
+                <option value="Notion" ${st.obsTheme === 'Notion' ? 'selected' : ''}>Notion (Saran / anjuran implementasi)</option>
+                <option value="Phenomenon" ${st.obsTheme === 'Phenomenon' ? 'selected' : ''}>Phenomenon (Tren / realisasi nyata)</option>
+                <option value="Problem" ${st.obsTheme === 'Problem' ? 'selected' : ''}>Problem (Permasalahan / kekhawatiran)</option>
+              </select>
+            </div>
+            <div class="opt">
+              <label for="prObsBridging">Bridging Penanda Tema</label>
+              <input id="prObsBridging" type="text" value="${esc(st.obsBridging)}" placeholder="e.g. Some people believe / It is suggested / Many people today find...">
+            </div>
+            <div class="opt">
+              <label for="prObsOw">2. Organizing Words (OW — Subjek &amp; Predikat Inti)</label>
+              <input id="prObsOw" type="text" value="${esc(st.obsOw)}" placeholder="e.g. the cost of education is high">
+            </div>
+            <div class="opt">
+              <label for="prObsRt">Restricting Terms (RT — Modifier &amp; Pembatas)</label>
+              <input id="prObsRt" type="text" value="${esc(st.obsRt)}" placeholder="e.g. university-level, extremely, students & families">
+            </div>
+            <div class="opt">
+              <label for="prObsPrompt">3. Type of Prompt</label>
+              <select id="prObsPrompt">
+                <option value="">-- Pilih Type of Prompt --</option>
+                <option value="Ideas Task — Causes & Effects" ${st.obsPromptType === 'Ideas Task — Causes & Effects' ? 'selected' : ''}>Ideas Task — Causes &amp; Effects</option>
+                <option value="Ideas Task — Causes & Solutions to Causes" ${st.obsPromptType === 'Ideas Task — Causes & Solutions to Causes' ? 'selected' : ''}>Ideas Task — Causes &amp; Solutions to Causes</option>
+                <option value="Ideas Task — Causes & Solutions to Issue" ${st.obsPromptType === 'Ideas Task — Causes & Solutions to Issue' ? 'selected' : ''}>Ideas Task — Causes &amp; Solutions to Issue</option>
+                <option value="Ideas Task — Effects & Solutions to Effects" ${st.obsPromptType === 'Ideas Task — Effects & Solutions to Effects' ? 'selected' : ''}>Ideas Task — Effects &amp; Solutions to Effects</option>
+                <option value="Ideas Task — Effects & Solutions to Issue" ${st.obsPromptType === 'Ideas Task — Effects & Solutions to Issue' ? 'selected' : ''}>Ideas Task — Effects &amp; Solutions to Issue</option>
+                <option value="Ideas Task — Others (Benefits & Drawbacks)" ${st.obsPromptType === 'Ideas Task — Others (Benefits & Drawbacks)' ? 'selected' : ''}>Ideas Task — Others (Benefits &amp; Drawbacks)</option>
+                <option value="Evaluation Task — Discussion (Both Views)" ${st.obsPromptType === 'Evaluation Task — Discussion (Both Views)' ? 'selected' : ''}>Evaluation Task — Discussion (Both Views)</option>
+                <option value="Evaluation Task — Agree vs Disagree" ${st.obsPromptType === 'Evaluation Task — Agree vs Disagree' ? 'selected' : ''}>Evaluation Task — Agree vs Disagree</option>
+                <option value="Evaluation Task — Advantages Outweigh Disadvantages" ${st.obsPromptType === 'Evaluation Task — Advantages Outweigh Disadvantages' ? 'selected' : ''}>Evaluation Task — Advantages Outweigh Disadvantages</option>
+                <option value="Evaluation Task — Positive vs Negative Development" ${st.obsPromptType === 'Evaluation Task — Positive vs Negative Development' ? 'selected' : ''}>Evaluation Task — Positive vs Negative Development</option>
+                <option value="Evaluation Task — Combination (Discuss Both Views + Opinion)" ${st.obsPromptType === 'Evaluation Task — Combination (Discuss Both Views + Opinion)' ? 'selected' : ''}>Evaluation Task — Combination (Discuss Both Views + Opinion)</option>
+                <option value="Ideas – Evaluation Task" ${st.obsPromptType === 'Ideas – Evaluation Task' ? 'selected' : ''}>Ideas – Evaluation Task</option>
+                <option value="Evaluation – Ideas Task" ${st.obsPromptType === 'Evaluation – Ideas Task' ? 'selected' : ''}>Evaluation – Ideas Task</option>
+              </select>
+            </div>
+            <div class="opt">
+              <label for="prObsPov">4. Point of View (POV)</label>
+              <select id="prObsPov">
+                <option value="">-- Pilih POV --</option>
+                <option value="One Person's POV (Yours)" ${st.obsPov === "One Person's POV (Yours)" ? 'selected' : ''}>One Person's POV (Yours)</option>
+                <option value="Two People's POV (Side A & Side B)" ${st.obsPov === "Two People's POV (Side A & Side B)" ? 'selected' : ''}>Two People's POV (Side A &amp; Side B)</option>
+                <option value="Two People's POV (Yours & Opposing View)" ${st.obsPov === "Two People's POV (Yours & Opposing View)" ? 'selected' : ''}>Two People's POV (Yours &amp; Opposing View)</option>
+                <option value="Three People's POV (Side A, Side B & Yours)" ${st.obsPov === "Three People's POV (Side A, Side B & Yours)" ? 'selected' : ''}>Three People's POV (Side A, Side B &amp; Yours)</option>
+              </select>
+            </div>
+          </div>
+        </div>`
+      : '';
+
     return `${promptBlockHtml()}
     <div class="card">
       <h3 class="card-title">Step 1 — Brainstorming &amp; Initial Observations</h3>
@@ -251,9 +323,10 @@ export function createPracticeController({
         isWriting
           ? st.part === 'Task 1'
             ? 'Note down the main trends, highest/lowest figures, key contrasts, or sequential stages you observe in the visual.'
-            : 'Write down your initial stance, 2–3 supporting reasons, and real-world examples that come to mind.'
+            : 'Definisikan 4 aspek soal terlebih dahulu (Tema & Bridging, OW & RT, Type of Prompt, POV), lalu tuliskan ide awal Body 1, Body 2, dan contoh.'
           : 'Jot down bullet points, reasons, stories, or key vocabulary you plan to use when answering this prompt.'
       }</p>
+      ${task2ObsBlock}
       <textarea id="prBrainstorm_${type}" placeholder="Type your brainstorming notes in English here (bullet points or rough ideas)...">${esc(st.brainstorm)}</textarea>
       <div class="row" style="margin-top:12px">
         <button type="button" class="p" data-pr-action="analyze_brainstorm" ${st.busy ? 'disabled' : ''}>${st.busy ? `${spinnerHtml('spinner-sm')} Analyzing...` : `Analyze Brainstorming &amp; Get Coaching ${icon('arrow-right', 15)}`}</button>
@@ -440,6 +513,18 @@ export function createPracticeController({
     });
     const bsEl = container.querySelector(`#prBrainstorm_${type}`);
     if (bsEl) st.brainstorm = bsEl.value;
+    const thEl = container.querySelector('#prObsTheme');
+    if (thEl) st.obsTheme = thEl.value;
+    const brEl = container.querySelector('#prObsBridging');
+    if (brEl) st.obsBridging = brEl.value;
+    const owEl = container.querySelector('#prObsOw');
+    if (owEl) st.obsOw = owEl.value;
+    const rtEl = container.querySelector('#prObsRt');
+    if (rtEl) st.obsRt = rtEl.value;
+    const ptEl = container.querySelector('#prObsPrompt');
+    if (ptEl) st.obsPromptType = ptEl.value;
+    const pvEl = container.querySelector('#prObsPov');
+    if (pvEl) st.obsPov = pvEl.value;
   }
 
   async function generatePrompt(useLocal = false) {
@@ -495,13 +580,30 @@ export function createPracticeController({
     st.error = '';
     render();
     try {
+      const obsLines =
+        isWriting && st.part === 'Task 2'
+          ? [
+              st.obsTheme || st.obsBridging
+                ? `1) Theme & Bridging: ${st.obsTheme || '-'} | Bridging: ${st.obsBridging || '-'}`
+                : '',
+              st.obsOw || st.obsRt ? `2) Organizing Words: ${st.obsOw || '-'} | Restricting Terms: ${st.obsRt || '-'}` : '',
+              st.obsPromptType ? `3) Type of Prompt: ${st.obsPromptType}` : '',
+              st.obsPov ? `4) Point of View (POV): ${st.obsPov}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : '';
+      const combinedBrainstorm = [obsLines ? `Initial Observation (4 Aspects):\n${obsLines}` : '', st.brainstorm]
+        .filter(Boolean)
+        .join('\n\n');
+
       const res = await api.practiceBrainstorm({
         type,
         part: st.part,
         question: st.question,
         topic: st.actualTopic || st.topic,
         targetBand: st.targetBand || undefined,
-        brainstorm: st.brainstorm,
+        brainstorm: combinedBrainstorm,
         visual: st.imageBase64 ? undefined : st.visual || undefined,
         imageBase64: st.imageBase64 || undefined,
         imageMimeType: st.imageMimeType || undefined,
